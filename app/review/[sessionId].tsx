@@ -3,16 +3,13 @@ import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../../components/AppText";
 import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
 import { brandGradient, colors } from "../../lib/theme";
 import {
   answerReviewQuestion,
   friendlyReviewError,
   getReviewSession,
-  GRADUATION_STEPS,
   startReviewSession,
-  type ReviewQuestion,
   type ReviewSession,
 } from "../../lib/wrongNotes";
 import AnswerActions from "../../components/AnswerActions";
@@ -23,56 +20,11 @@ const firstUnanswered = (session: ReviewSession) =>
   session.questions.find((question) => question.selected_index === null)
     ?.position ?? null;
 
-// 문제를 풀기 전: 마스터까지 남은 횟수 / 푼 뒤: 마스터, 마스터 칸 변화 안내.
-function ProgressHint({ question }: { question: ReviewQuestion }) {
-  const answered = question.selected_index !== null;
-  const remaining = GRADUATION_STEPS - question.streak;
-
-  if (!answered) {
-    return (
-      <View className="rounded-full bg-cream px-3 py-1">
-        <Text className="text-sm font-bold text-berry">
-          마스터까지 {remaining}번 남았어요
-        </Text>
-      </View>
-    );
-  }
-  if (question.graduated) {
-    return (
-      <View className="flex-row items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1">
-        <Ionicons name="school" size={14} color="#059669" />
-        <Text className="text-sm font-bold text-emerald-600">
-          마스터했어요!
-        </Text>
-      </View>
-    );
-  }
-  if (question.is_correct) {
-    return (
-      <View className="rounded-full bg-cream px-3 py-1">
-        <Text className="text-sm font-bold text-berry">
-          마스터까지 {remaining}번 남았어요 (내일 다시 맞히면 돼요)
-        </Text>
-      </View>
-    );
-  }
-  return (
-    <View className="rounded-full bg-red-50 px-3 py-1">
-      <Text className="text-sm font-bold text-red-500">
-        마스터 칸이 처음부터 다시 시작돼요
-      </Text>
-    </View>
-  );
-}
-
 function ResultView({ session }: { session: ReviewSession }) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const graduatedCount = session.questions.filter((q) => q.graduated).length;
-  const oneMoreCount = session.questions.filter(
-    (q) => q.is_correct && !q.graduated,
-  ).length;
+  const correctCount = session.questions.filter((q) => q.is_correct).length;
   const wrongQuestions = session.questions.filter(
     (q) => q.is_correct === false,
   );
@@ -112,15 +64,9 @@ function ResultView({ session }: { session: ReviewSession }) {
       <View className="flex-row gap-3">
         <View className="flex-1 items-center rounded-2xl border border-line bg-white py-4">
           <Text className="text-3xl font-extrabold text-emerald-600">
-            {graduatedCount}
+            {correctCount}
           </Text>
-          <Text className="mt-1 text-sm text-ink-soft">마스터</Text>
-        </View>
-        <View className="flex-1 items-center rounded-2xl border border-line bg-white py-4">
-          <Text className="text-3xl font-extrabold text-berry">
-            {oneMoreCount}
-          </Text>
-          <Text className="mt-1 text-sm text-ink-soft">한 번 더</Text>
+          <Text className="mt-1 text-sm text-ink-soft">맞힘</Text>
         </View>
         <View className="flex-1 items-center rounded-2xl border border-line bg-white py-4">
           <Text className="text-3xl font-extrabold text-red-500">
@@ -247,7 +193,7 @@ export default function ReviewScreen() {
     setError(null);
     try {
       await answerReviewQuestion(session.id, question.position, pendingIndex);
-      // 서버가 확정한 정답/예시 문장/마스터 상태를 다시 받아 화면에 반영한다.
+      // 서버가 확정한 정답/예시 문장을 다시 받아 화면에 반영한다.
       setSession(await getReviewSession(session.id));
       setPendingIndex(null);
     } catch (e) {
@@ -309,8 +255,7 @@ export default function ReviewScreen() {
             </View>
 
             <View className="items-center rounded-3xl border border-line bg-white px-4 py-10 shadow-sm shadow-brand/20">
-              <ProgressHint question={question} />
-              <Text className="mt-5 text-center text-4xl font-extrabold text-ink">
+              <Text className="text-center text-4xl font-extrabold text-ink">
                 {question.word}
               </Text>
             </View>

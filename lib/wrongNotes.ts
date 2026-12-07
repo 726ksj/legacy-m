@@ -9,13 +9,9 @@ export interface WrongNote {
   set_title: string;
   week: number | null;
   wrong_count: number;
-  // 마스터 칸(0~2). 서로 다른 날 연속 2번 맞히면 마스터한다.
-  streak: number;
+  // active가 아닌 단어는 서버가 목록에서 뺀 단어라 앱에서 보여 주지 않는다.
   status: "active" | "graduated";
-  // 마스터 후 다시 틀려 돌아온 횟수.
-  return_count: number;
   last_wrong_at: string;
-  graduated_at: string | null;
 }
 
 export interface ReviewQuestion {
@@ -26,8 +22,6 @@ export interface ReviewQuestion {
   is_correct: boolean | null;
   correct_index: number | null;
   example: string | null;
-  graduated: boolean;
-  streak: number;
   wrong_count: number;
 }
 
@@ -45,12 +39,9 @@ export interface ReviewSession {
 export interface ReviewAnswer {
   is_correct: boolean;
   correct_index: number;
-  graduated: boolean;
-  streak: number;
   finished: boolean;
 }
 
-export const GRADUATION_STEPS = 2;
 export const MAX_REVIEW_QUESTIONS = 30;
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
