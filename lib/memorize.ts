@@ -39,6 +39,17 @@ interface SentencePayload {
   questions: { order_no: number; intro: string; sentences: string[] }[];
 }
 
+interface GrammarPayload {
+  title: string;
+  questions: {
+    order_no: number;
+    before: string;
+    answer: string;
+    after: string;
+    explanation: string | null;
+  }[];
+}
+
 const ORDINAL = ["첫 번째", "두 번째", "세 번째"];
 
 async function rpc<T>(fn: string, setId: string): Promise<T> {
@@ -99,6 +110,23 @@ export async function fetchTextMemorize(
             text,
             emphasis: true,
           })),
+        ],
+      })),
+    };
+  }
+
+  if (kind === "grammar") {
+    const data = await rpc<GrammarPayload>("get_grammar_memorize", setId);
+    return {
+      title: data.title,
+      cards: data.questions.map((q) => ({
+        key: String(q.order_no),
+        badge: `문제 ${q.order_no}`,
+        blocks: [
+          // 정답 표현은 [ ]로 감싸 원문 안에서 강조한다.
+          { label: "어법 원문", text: `${q.before}[${q.answer}]${q.after}`, emphasis: true },
+          { label: "정답", text: q.answer },
+          { label: "해설", text: q.explanation || "-" },
         ],
       })),
     };

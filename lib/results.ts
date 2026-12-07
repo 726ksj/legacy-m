@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { fetchOrderOverview, type OrderOverviewRow } from "./order";
 import { fetchSentenceOverview, type SentenceOverviewRow } from "./sentence";
+import { fetchGrammarOverview, type GrammarOverviewRow } from "./grammar";
 import { fetchWritingOverview, type WritingOverviewRow } from "./writing";
 import { fetchWeeklyCourses, type TestKind } from "./weekly";
 import type { SetStatus } from "./progress";
@@ -68,6 +69,7 @@ export async function fetchCourseResults(): Promise<CourseResults[]> {
     writingOverview,
     orderOverview,
     sentenceOverview,
+    grammarOverview,
   ] = await Promise.all([
     fetchWeeklyCourses(),
     supabase
@@ -87,6 +89,7 @@ export async function fetchCourseResults(): Promise<CourseResults[]> {
     fetchWritingOverview().catch(() => [] as WritingOverviewRow[]),
     fetchOrderOverview().catch(() => [] as OrderOverviewRow[]),
     fetchSentenceOverview().catch(() => [] as SentenceOverviewRow[]),
+    fetchGrammarOverview().catch(() => [] as GrammarOverviewRow[]),
   ]);
 
   const vocabResultBySet = new Map<
@@ -181,6 +184,11 @@ export async function fetchCourseResults(): Promise<CourseResults[]> {
     kind: "sentence",
   });
 
+  const grammarTest = (row: GrammarOverviewRow): WeekTest => ({
+    ...orderTest(row as unknown as OrderOverviewRow),
+    kind: "grammar",
+  });
+
   const finish = (
     base: Omit<CourseResults, "totalWeeks" | "tests">,
     totalWeeks: number | null,
@@ -208,6 +216,9 @@ export async function fetchCourseResults(): Promise<CourseResults[]> {
       ...sentenceOverview
         .filter((o) => o.course_id === course.course_id)
         .map(sentenceTest),
+      ...grammarOverview
+        .filter((o) => o.course_id === course.course_id)
+        .map(grammarTest),
     ];
     return finish(
       {

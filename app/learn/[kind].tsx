@@ -22,6 +22,7 @@ const KIND_ICON = {
   writing: "reorder-three",
   order: "swap-vertical",
   sentence: "chatbox-ellipses",
+  grammar: "checkmark-done-circle-outline",
 } as const;
 
 // 처음 보여 주는 주차 수. 응시할 시험이 남은 주차는 항상 보이고, 나머지는 "더 보기"로 펼친다.

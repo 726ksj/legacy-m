@@ -210,7 +210,7 @@ function VocabMemorize() {
   );
 }
 
-// 암기 화면 진입점. ?kind=writing|order|sentence면 문장형 암기, 없으면 단어 암기.
+// 암기 화면 진입점. ?kind=writing|order|sentence|grammar면 문장형 암기, 없으면 단어 암기.
 export default function MemorizeScreen() {
   const { setId, kind } = useLocalSearchParams<{ setId: string; kind?: string }>();
   if (isTestKind(kind) && kind !== "vocab") {

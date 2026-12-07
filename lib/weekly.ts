@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 
-// 시험 종류: 단어, 어순 배열, 순서 배열, 문장 배열.
-export type TestKind = "vocab" | "writing" | "order" | "sentence";
+// 시험 종류: 단어, 어순 배열, 순서 배열, 문장 배열, 어법 선택.
+export type TestKind = "vocab" | "writing" | "order" | "sentence" | "grammar";
 
 // 시험 종류별 풀이 화면 경로.
 // 모든 유형이 같은 회차 현황 화면(/test)으로 들어가고, 거기서 지금 볼 회차를 시작한다.
@@ -71,6 +71,7 @@ export const KIND_LABEL: Record<WeeklyTask["kind"], string> = {
   writing: "어순 배열",
   order: "순서 배열",
   sentence: "문장 배열",
+  grammar: "어법 선택",
 };
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {

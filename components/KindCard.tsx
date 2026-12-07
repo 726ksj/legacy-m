@@ -10,6 +10,7 @@ const KIND_ICONS: Record<TestKind, React.ComponentProps<typeof Ionicons>["name"]
   writing: "create-outline",
   order: "swap-vertical",
   sentence: "reorder-three",
+  grammar: "checkmark-done-circle-outline",
 };
 
 // 학습/학습 결과 허브의 유형 한 칸. 세로 목록(1x4)의 한 줄로, 남는 화면 높이를 네 칸이 나눠 가진다.

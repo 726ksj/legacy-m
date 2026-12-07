@@ -2,6 +2,7 @@ import { fetchVocabOverview } from "./vocab";
 import { fetchWritingGroups } from "./writing";
 import { fetchOrderOverview } from "./order";
 import { fetchSentenceOverview } from "./sentence";
+import { fetchGrammarOverview } from "./grammar";
 import { fetchVocabStatuses } from "./progress";
 import { getTestStatus } from "./test";
 import {
@@ -17,9 +18,10 @@ export const KIND_TITLES: Record<TestKind, string> = {
   writing: "어순 배열",
   order: "순서 배열",
   sentence: "문장 배열",
+  grammar: "어법 선택",
 };
 
-export const KINDS: TestKind[] = ["vocab", "writing", "order", "sentence"];
+export const KINDS: TestKind[] = ["vocab", "writing", "order", "sentence", "grammar"];
 
 export function isTestKind(value: string | undefined): value is TestKind {
   return KINDS.includes(value as TestKind);
@@ -108,7 +110,12 @@ export async function fetchMemorizeSets(kind: TestKind): Promise<MemorizeSet[]> 
       group.sets.map((set) => ({ id: set.id, title: set.title, week: set.week })),
     );
   }
-  const rows = kind === "order" ? await fetchOrderOverview() : await fetchSentenceOverview();
+  const rows =
+    kind === "order"
+      ? await fetchOrderOverview()
+      : kind === "grammar"
+        ? await fetchGrammarOverview()
+        : await fetchSentenceOverview();
   return rows.map((row) => ({ id: row.id, title: row.title, week: row.week }));
 }
 

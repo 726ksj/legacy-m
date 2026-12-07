@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { fetchOrderOverview, type OrderOverviewRow } from "./order";
 import { fetchSentenceOverview, type SentenceOverviewRow } from "./sentence";
+import { fetchGrammarOverview, type GrammarOverviewRow } from "./grammar";
 import { fetchWritingOverview, type WritingOverviewRow } from "./writing";
 import type { TestKind } from "./weekly";
 
@@ -68,6 +69,7 @@ export async function fetchHomeStats(): Promise<HomeStats> {
     writingOverview,
     orderOverview,
     sentenceOverview,
+    grammarOverview,
   ] = await Promise.all([
     supabase
       .from("vocab_test_attempts")
@@ -90,6 +92,7 @@ export async function fetchHomeStats(): Promise<HomeStats> {
     fetchWritingOverview().catch(() => [] as WritingOverviewRow[]),
     fetchOrderOverview().catch(() => [] as OrderOverviewRow[]),
     fetchSentenceOverview().catch(() => [] as SentenceOverviewRow[]),
+    fetchGrammarOverview().catch(() => [] as GrammarOverviewRow[]),
   ]);
 
   // 학습한 날: 시험이나 문장 풀이를 시작한 날.
@@ -110,6 +113,10 @@ export async function fetchHomeStats(): Promise<HomeStats> {
     (o) => o.completed && o.completed_at,
   );
   for (const o of sentenceDone) days.add(kstDay(o.completed_at!));
+  const grammarDone = grammarOverview.filter(
+    (o) => o.completed && o.completed_at,
+  );
+  for (const o of grammarDone) days.add(kstDay(o.completed_at!));
 
   const today = kstDay(new Date().toISOString());
   const studiedToday = days.has(today);
@@ -155,6 +162,16 @@ export async function fetchHomeStats(): Promise<HomeStats> {
       item: {
         key: `sentence:${o.id}`,
         kind: "sentence" as const,
+        title: o.title,
+        percent: Math.round(o.score ?? 0),
+        label: `${Math.round(o.score ?? 0)}점`,
+      },
+    })),
+    ...grammarDone.map((o) => ({
+      date: o.completed_at!,
+      item: {
+        key: `grammar:${o.id}`,
+        kind: "grammar" as const,
         title: o.title,
         percent: Math.round(o.score ?? 0),
         label: `${Math.round(o.score ?? 0)}점`,
