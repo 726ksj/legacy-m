@@ -2,7 +2,8 @@ import { Pressable, View } from "react-native";
 import { Text } from "./AppText";
 import { router } from "expo-router";
 import { categoryColors } from "../lib/theme";
-import { KIND_LABEL, testRoute } from "../lib/weekly";
+import { testRoute } from "../lib/weekly";
+import { KindTag } from "./KindChip";
 import type { WeekTest } from "../lib/results";
 import StatusChip from "./StatusChip";
 
@@ -32,23 +33,16 @@ export default function TestResultCard({ test }: { test: WeekTest }) {
       <View className="flex-row items-center gap-3">
         <View className="flex-1">
           <View className="flex-row flex-wrap items-center gap-1.5">
-            <View
-              className="rounded-full px-2.5 py-0.5"
-              style={{ backgroundColor: palette.accent }}
-            >
-              <Text className="text-[12px] font-bold" style={{ color: palette.fg }}>
-                {KIND_LABEL[test.kind]}
-              </Text>
-            </View>
+            <KindTag kind={test.kind} />
             {test.timings.map((tag) => (
               <View
                 key={tag.label}
-                className={`rounded-full px-2 py-0.5 ${
+                className={`h-7 justify-center rounded-full px-2.5 ${
                   tag.kind === "overdue" ? "bg-red-100" : "bg-amber-100"
                 }`}
               >
                 <Text
-                  className={`text-[12px] font-bold ${
+                  className={`text-[13px] font-bold ${
                     tag.kind === "overdue" ? "text-red-600" : "text-amber-700"
                   }`}
                 >

@@ -11,6 +11,7 @@ import ScreenHeader from "../../components/ScreenHeader";
 import EmptyState from "../../components/EmptyState";
 import RadarChart from "../../components/RadarChart";
 import KindResults from "../../components/KindResults";
+import { KIND_CHIP_WIDTH, KindOption, KindTag } from "../../components/KindChip";
 import { trendOf } from "../../lib/trend";
 import type { TestKind } from "../../lib/weekly";
 
@@ -67,33 +68,23 @@ function Segmented<K extends string>({
   );
 }
 
-// 테스트 유형 고르기(유형별 점수). 둥근 칩을 가운데 정렬로 놓고, 고른 유형은 그 유형 색으로 칠한다.
+// 테스트 유형 고르기(유형별 점수). 같은 크기의 칩을 화면 너비와 상관없이 늘 3개 + 2개,
+// 가운데 정렬로 놓는다(너비를 칩 3개만큼으로 묶어서 4+1처럼 어색하게 나뉘지 않게).
+const PICKER_GAP = 8;
 function KindPicker({ value, onChange }: { value: TestKind; onChange: (kind: TestKind) => void }) {
   return (
-    <View className="flex-row flex-wrap justify-center gap-2">
-      {KINDS.map((kind) => {
-        const palette = categoryColors[kind];
-        const selected = kind === value;
-        return (
-          <Pressable
-            key={kind}
-            onPress={() => onChange(kind)}
-            style={
-              selected
-                ? { backgroundColor: palette.accent, borderColor: palette.fg }
-                : undefined
-            }
-            className={`rounded-full border px-3.5 py-1.5 ${selected ? "" : "border-line bg-white"}`}
-          >
-            <Text
-              className={`text-sm font-bold ${selected ? "" : "text-ink-soft"}`}
-              style={selected ? { color: palette.fg } : undefined}
-            >
-              {KIND_TITLES[kind]}
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View
+      className="flex-row flex-wrap justify-center self-center"
+      style={{ gap: PICKER_GAP, width: KIND_CHIP_WIDTH * 3 + PICKER_GAP * 2 }}
+    >
+      {KINDS.map((kind) => (
+        <KindOption
+          key={kind}
+          kind={kind}
+          selected={kind === value}
+          onPress={() => onChange(kind)}
+        />
+      ))}
     </View>
   );
 }
@@ -180,15 +171,7 @@ function ScoreBox({
       className="rounded-3xl border bg-white px-5 py-4 active:opacity-80"
     >
       <View className="mb-2 flex-row items-center justify-between">
-        {/* 유형 이름 길이와 상관없이 칩 너비를 같게 한다(가장 긴 "단어(VOCA)" 기준). */}
-        <View
-          className="w-24 items-center rounded-full py-0.5"
-          style={{ backgroundColor: palette.accent }}
-        >
-          <Text className="text-sm font-bold" style={{ color: palette.fg }} numberOfLines={1}>
-            {KIND_TITLES[kind]}
-          </Text>
-        </View>
+        <KindTag kind={kind} />
         <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
       </View>
 
