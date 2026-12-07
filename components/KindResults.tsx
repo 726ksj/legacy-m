@@ -38,21 +38,14 @@ export default function KindResults({ course, kind }: { course: CourseResults; k
   return (
     <View>
       <View className="rounded-3xl border border-line bg-white px-3 pb-3 pt-4">
-        {scored.length === 0 ? (
-          <Text className="py-6 text-center text-sm text-ink-soft">
-            시험을 마치면 점수가 그래프로 쌓여요
-          </Text>
-        ) : (
-          <View>
-            <ScoreTrendChart
-              points={points}
-              selectedWeek={week}
-              onSelect={setPickedWeek}
-              color={palette.fg}
-              accent={palette.accent}
-            />
-          </View>
-        )}
+        {/* 점수가 하나도 없어도 눈금과 주차가 있는 빈 그래프를 보여 준다. */}
+        <ScoreTrendChart
+          points={points}
+          selectedWeek={week}
+          onSelect={setPickedWeek}
+          color={palette.fg}
+          accent={palette.accent}
+        />
       </View>
 
       {noWeekCount > 0 && (
