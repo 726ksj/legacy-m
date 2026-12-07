@@ -5,7 +5,7 @@ import { Text } from "./AppText";
 import type { TrendPoint } from "../lib/trend";
 
 const PLOT_H = 210;
-const PAD_TOP = 22;
+const PAD_TOP = 32; // 100점 위에 붙는 점수 글자가 잘리지 않게
 const PAD_BOTTOM = 26;
 const SVG_H = PLOT_H + PAD_TOP + PAD_BOTTOM;
 const VISIBLE_WEEKS = 4; // 한 화면에 보이는 주차 수(그보다 많으면 가로 스크롤)
@@ -14,7 +14,8 @@ const Y_TICKS = [0, 25, 50, 75, 100];
 // 주차별 성적 꺾은선 그래프. x축은 주차, y축은 0~100점이다.
 //  - 점수가 없는 주차는 선이 끊긴다.
 //  - 점을 누르면(주차 칸 어디든) onSelect(week)로 그 주차를 고른다.
-//  - 선택한 주차는 점이 아니라 옅은 바탕색으로만 표시한다.
+//  - 선택한 주차는 세로 점선과 큰 점(흰 테두리 링)으로 표시한다. 칸 전체를 칠하면 점이 하나뿐일 때
+//    막대 그래프처럼 보여서 쓰지 않는다.
 export default function ScoreTrendChart({
   points,
   selectedWeek,
@@ -96,16 +97,17 @@ export default function ScoreTrendChart({
             />
           ))}
 
-          {/* 선택한 주차를 옅게 칠한다. */}
+          {/* 선택한 주차에 세로 점선을 긋는다. */}
           {selectedWeek >= 1 && selectedWeek <= n && (
-            <Rect
-              x={slot * (selectedWeek - 1)}
-              y={PAD_TOP - 6}
-              width={slot}
-              height={PLOT_H + 12}
-              rx={10}
-              fill={accent}
-              opacity={0.55}
+            <Line
+              x1={x(selectedWeek - 1)}
+              x2={x(selectedWeek - 1)}
+              y1={PAD_TOP - 4}
+              y2={y(0)}
+              stroke={color}
+              strokeWidth={1.25}
+              strokeDasharray="4 4"
+              opacity={0.45}
             />
           )}
 
@@ -138,10 +140,24 @@ export default function ScoreTrendChart({
             <G key={p.week}>
               {p.score !== null && (
                 <>
-                  <Circle cx={x(i)} cy={y(p.score)} r={5} fill={color} />
+                  {p.week === selectedWeek ? (
+                    <>
+                      <Circle cx={x(i)} cy={y(p.score)} r={9} fill={accent} />
+                      <Circle
+                        cx={x(i)}
+                        cy={y(p.score)}
+                        r={5.5}
+                        fill={color}
+                        stroke="#ffffff"
+                        strokeWidth={2}
+                      />
+                    </>
+                  ) : (
+                    <Circle cx={x(i)} cy={y(p.score)} r={4.5} fill={color} />
+                  )}
                   <SvgText
                     x={x(i)}
-                    y={y(p.score) - 12}
+                    y={y(p.score) - 14}
                     fontSize={12}
                     fontWeight="bold"
                     fill="#3a1b25"
