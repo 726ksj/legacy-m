@@ -180,8 +180,12 @@ function ScoreBox({
       className="rounded-3xl border bg-white px-5 py-4 active:opacity-80"
     >
       <View className="mb-2 flex-row items-center justify-between">
-        <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: palette.accent }}>
-          <Text className="text-sm font-bold" style={{ color: palette.fg }}>
+        {/* 유형 이름 길이와 상관없이 칩 너비를 같게 한다(가장 긴 "단어(VOCA)" 기준). */}
+        <View
+          className="w-24 items-center rounded-full py-0.5"
+          style={{ backgroundColor: palette.accent }}
+        >
+          <Text className="text-sm font-bold" style={{ color: palette.fg }} numberOfLines={1}>
             {KIND_TITLES[kind]}
           </Text>
         </View>
