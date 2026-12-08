@@ -1,220 +1,59 @@
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
-import { Text } from "../../components/AppText";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "../../../components/AppText";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { supabase } from "../../lib/supabase";
-import { categoryColors, colors } from "../../lib/theme";
-import ScreenHeader from "../../components/ScreenHeader";
-import TextMemorize from "../../components/TextMemorize";
-import { useMemorizeFinish } from "../../components/useMemorizeFinish";
-import { isTestKind } from "../../lib/study";
+import ScreenHeader from "../../../components/ScreenHeader";
+import TextMemorize from "../../../components/TextMemorize";
+import { isTestKind } from "../../../lib/study";
+import { VOCAB_MEMORIZE_MODES } from "../../../lib/vocabMemorize";
 
-interface MemorizeWord {
-  id: string;
-  word: string;
-  meaning: string;
-  example: string | null;
-  example_meaning: string | null;
-}
-
-// V01 단어 암기: 단어 · 뜻 · 예시 문장 · 예시 문장 뜻을 한 카드에 보여주고 이전/다음으로 넘긴다.
-function VocabMemorize() {
-  const { setId } = useLocalSearchParams<{ setId: string }>();
-  const [title, setTitle] = useState("");
-  const [words, setWords] = useState<MemorizeWord[]>([]);
-  const [index, setIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setError(null);
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session) {
-      router.replace("/login");
-      return;
-    }
-
-    const [{ data: set, error: setError_ }, { data: rows, error: wordsError }] =
-      await Promise.all([
-        supabase
-          .from("vocab_sets")
-          .select("title")
-          .eq("id", setId)
-          .maybeSingle(),
-        supabase
-          .from("vocab_words")
-          .select("id, word, meaning, example, example_meaning")
-          .eq("vocab_set_id", setId)
-          .order("sort_order", { ascending: true })
-          .returns<MemorizeWord[]>(),
-      ]);
-
-    if (setError_ || wordsError || !set) {
-      setError("단어를 불러오지 못했어요.");
-      return;
-    }
-    setTitle(set.title);
-    setWords(rows ?? []);
-  }, [setId]);
-
-  useEffect(() => {
-    load().finally(() => setLoading(false));
-  }, [load]);
-
-  const word = words[index];
-  const isFirst = index === 0;
-  const isLast = index === words.length - 1;
-  const move = (next: number) => setIndex(next);
-  // 마지막 단어에서 완료하면 시험을 볼지 묻는다(예: 시험 화면, 아니오: 학습 목록).
-  const { finish, finishPrompt } = useMemorizeFinish("vocab", setId);
-
+// 단어(VOCA) 암기 메뉴: 단어장 보기 · 나만의 암기 · 암기 연습 중 하나를 고른다.
+// 세 카드가 남는 높이를 나눠 채워 한 화면에 꽉 차게 보인다(작은 화면에서는 스크롤).
+function VocabMemorizeMenu({ setId }: { setId: string }) {
   return (
     <View className="flex-1 bg-blush">
-      {finishPrompt}
-      <ScreenHeader
-        title="단어 암기"
-        back
-        right={
-          words.length > 0 ? (
-            <View className="min-w-[72px] items-center rounded-full bg-white/25 px-2.5 py-1">
-              <Text className="text-sm font-bold text-white">
-                {index + 1} / {words.length}
-              </Text>
-            </View>
-          ) : undefined
-        }
-      />
+      <ScreenHeader title="단어 암기" back />
+      <ScrollView contentContainerClassName="grow px-6 pb-8 pt-7">
+        <Text className="text-[26px] font-extrabold leading-9 text-ink">
+          {"오늘의 단어,\n내 속도로 기억하기"}
+        </Text>
 
-      {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.brand} />
-        </View>
-      ) : error || !word ? (
-        <View className="flex-1 items-center justify-center px-6">
-          <Text className="text-center text-base font-semibold text-red-500">
-            {error ?? "등록된 단어가 없어요."}
-          </Text>
-        </View>
-      ) : (
-        // 카드 영역만 남는 높이를 채우고(내용이 길면 카드 안에서 스크롤), 진행 바와
-        // 이전/다음 버튼은 단어가 바뀌어도 같은 자리에 고정한다.
-        <View className="flex-1 gap-4 px-6 pb-6 pt-5">
-          <Text className="text-base font-bold text-ink-soft" numberOfLines={1}>
-            {title}
-          </Text>
-
-          <View className="h-2 rounded-full bg-white">
-            <View
-              className="h-2 rounded-full"
-              style={{
-                width: `${((index + 1) / words.length) * 100}%`,
-                backgroundColor: categoryColors.vocab.fg,
-              }}
-            />
-          </View>
-
-          <View
-            className="flex-1 overflow-hidden rounded-3xl"
-            style={{
-              backgroundColor: categoryColors.vocab.bg,
-              borderWidth: 1,
-              borderColor: categoryColors.vocab.border,
-            }}
-          >
-           <ScrollView contentContainerClassName="px-6 py-8">
-            {/* 단어·뜻·예시 문장 칸은 내용 길이와 관계없이 높이를 고정한다(예시 문장은 칸 안에서 스크롤). */}
-            <View className="h-16 justify-center">
-              <Text
-                className="text-center text-5xl font-extrabold text-ink"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {word.word}
-              </Text>
-            </View>
-
-            <View className="mt-6 h-20 items-center justify-center rounded-2xl bg-white px-4">
-              <Text
-                className="text-center text-2xl font-bold"
-                style={{ color: categoryColors.vocab.fg }}
-                numberOfLines={2}
-                adjustsFontSizeToFit
-              >
-                {word.meaning}
-              </Text>
-            </View>
-
-            <View className="mt-4 h-48 rounded-2xl bg-white/70">
-              <ScrollView
-                nestedScrollEnabled
-                contentContainerClassName="px-4 py-4"
-                showsVerticalScrollIndicator={false}
-              >
-                <Text
-                  className="text-sm font-bold"
-                  style={{ color: categoryColors.vocab.fg }}
-                >
-                  예시 문장
+        <View className="mt-6 flex-1 gap-4">
+          {VOCAB_MEMORIZE_MODES.map((mode) => (
+            <Pressable
+              key={mode.key}
+              onPress={() => router.push(`/memorize/${setId}/${mode.key}`)}
+              className="min-h-[136px] flex-1 justify-center rounded-[28px] px-6 py-5 active:opacity-80"
+              style={{ backgroundColor: mode.bg }}
+            >
+              {/* 위: 아이콘과 제목을 한 줄로, 아래: 설명. */}
+              <View className="flex-row items-center">
+                <View className="h-14 w-14 items-center justify-center rounded-2xl bg-white">
+                  <Ionicons name={mode.icon} size={28} color={mode.fg} />
+                </View>
+                <Text className="ml-4 flex-1 text-[22px] font-extrabold text-ink">
+                  {mode.title}
                 </Text>
-                {word.example ? (
-                  <>
-                    <Text className="mt-1 text-lg leading-7 text-ink">
-                      {word.example}
-                    </Text>
-                    {word.example_meaning && (
-                      <Text className="mt-2 text-base leading-6 text-ink-soft">
-                        {word.example_meaning}
-                      </Text>
-                    )}
-                  </>
-                ) : (
-                  <Text className="mt-1 text-base text-ink-soft">
-                    예시 문장이 없어요.
-                  </Text>
-                )}
-              </ScrollView>
-            </View>
-           </ScrollView>
-          </View>
-
-          <View className="flex-row gap-3">
-            <Pressable
-              onPress={() => move(index - 1)}
-              disabled={isFirst}
-              style={{ opacity: isFirst ? 0.4 : 1 }}
-              className="flex-1 flex-row items-center justify-center gap-1 rounded-2xl border border-line bg-white py-4"
-            >
-              <Ionicons name="chevron-back" size={20} color={colors.inkSoft} />
-              <Text className="text-lg font-bold text-ink-soft">이전</Text>
-            </Pressable>
-            <Pressable
-              onPress={() =>
-                isLast ? finish() : move(index + 1)
-              }
-              className="flex-1 flex-row items-center justify-center gap-1 rounded-2xl bg-brand py-4 shadow-md shadow-brand/40"
-            >
-              <Text className="text-lg font-bold text-white">
-                {isLast ? "완료" : "다음"}
+                <View className="h-9 w-9 items-center justify-center rounded-full bg-white/70">
+                  <Ionicons name="arrow-forward" size={18} color={mode.fg} />
+                </View>
+              </View>
+              <Text className="mt-4 text-[15px] leading-6 text-ink-soft">
+                {mode.description}
               </Text>
-              {!isLast && (
-                <Ionicons name="chevron-forward" size={20} color="#ffffff" />
-              )}
             </Pressable>
-          </View>
+          ))}
         </View>
-      )}
+      </ScrollView>
     </View>
   );
 }
 
-// 암기 화면 진입점. ?kind=writing|order|sentence|grammar면 문장형 암기, 없으면 단어 암기.
+// 암기 화면 진입점. ?kind=writing|order|sentence|grammar면 문장형 암기, 없으면 단어 암기 메뉴.
 export default function MemorizeScreen() {
   const { setId, kind } = useLocalSearchParams<{ setId: string; kind?: string }>();
   if (isTestKind(kind) && kind !== "vocab") {
     return <TextMemorize kind={kind} setId={setId} />;
   }
-  return <VocabMemorize />;
+  return <VocabMemorizeMenu setId={setId} />;
 }
