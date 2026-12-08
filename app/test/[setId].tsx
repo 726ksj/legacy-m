@@ -11,7 +11,6 @@ import { roundRoute, type TestKind } from "../../lib/weekly";
 import {
   friendlyTestError,
   getTestStatus,
-  roundDescription,
   roundTitle,
   forfeitRound,
   forfeitVocabAttempt,
@@ -117,12 +116,8 @@ function RoundCard({
         <Text className="mt-1 text-sm font-semibold text-red-500">
           {"시험 중 앱을 1분 넘게 나가면\n푼 데까지 그대로 제출돼요"}
         </Text>
-        {(round?.status === "in_progress" || roundDescription(roundNo)) && (
-          <Text className="mt-1 text-sm text-ink-soft">
-            {round?.status === "in_progress"
-              ? "풀던 시험을 이어서 풀어요"
-              : roundDescription(roundNo)}
-          </Text>
+        {round?.status === "in_progress" && (
+          <Text className="mt-1 text-sm text-ink-soft">풀던 시험을 이어서 풀어요</Text>
         )}
         <Pressable
           onPress={onStart}
@@ -171,7 +166,7 @@ function RoundCard({
         <Text className="mt-1 text-sm text-ink-soft">
           {round
             ? `${round.correct_count ?? 0} / ${round.total_count} 정답`
-            : (roundDescription(roundNo) ?? "아직 시작하지 않았어요")}
+            : "아직 시작하지 않았어요"}
         </Text>
       </View>
       <View className="flex-row items-center gap-1">
