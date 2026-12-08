@@ -10,12 +10,11 @@ export interface TestRound {
   correct_count: number | null;
   score: number | null;
   // 이 회차를 시작한 시점 기준 지각(주차 종료 후 5일 이내) / 기한 초과.
-  // 재시험은 부모 시험(1차 재시험=1차, 2차·3차 재시험=2차)의 값을 따른다.
   is_late: boolean;
   is_overdue: boolean;
 }
 
-// 복습: 시험(2~5회)을 모두 끝낸 뒤에만 available. 점수와 성적에 반영되지 않는다.
+// 복습: 시험(1차 시험, 필요하면 2차 시험)을 끝낸 뒤에만 available. 점수와 성적에 반영되지 않는다.
 export interface ReviewInfo {
   available: boolean;
   // 어순/순서/문장 배열: 지금 시작하거나 이어서 풀 복습 회차 번호(6 이상).
@@ -28,6 +27,8 @@ export interface ReviewInfo {
   last_score: number | null;
 }
 
+// 시험 과정: 1차 시험 → (모두 맞히지 못했으면) 2차 시험. 최종 점수는 둘 중 높은 점수다.
+// rounds에는 1차 시험(round_no 1)과 2차 시험(round_no 3)만 온다.
 export interface TestStatus {
   rounds: TestRound[];
   review?: ReviewInfo;
@@ -71,7 +72,7 @@ export interface AnswerResult {
   finished: boolean;
 }
 
-// 시험 이름. round_no 1~5는 응시 순서이고, 학생에게는 아래 이름으로 보여준다.
+// 시험 이름. round_no 1 = 1차 시험, 3 = 2차 시험. 2·4·5는 예전 재시험 기록(지금은 없다).
 export const ROUND_TITLE: Record<number, string> = {
   1: "1차 시험",
   2: "1차 재시험",
@@ -83,30 +84,14 @@ export const ROUND_TITLE: Record<number, string> = {
 // 회차 이름. 6 이상은 복습(점수에 반영되지 않는 다시 풀기)이다.
 export const roundTitle = (roundNo: number) => ROUND_TITLE[roundNo] ?? "복습";
 
-// 재시험(틀린 것만 다시 푸는 시험) 안내 문구. 단어는 "단어", 나머지 유형은 "문제".
-export function retestDescription(roundNo: number, kind: TestKind = "vocab"): string | undefined {
-  const noun = kind === "vocab" ? "단어" : "문제";
-  const text: Record<number, string> = {
-    2: `1차 시험에서 틀린 ${noun}만 다시 풀어요`,
-    4: `2차 시험에서 틀린 ${noun}만 다시 풀어요`,
-    5: `1차·2차 시험에서 모두 틀린 ${noun}만\n마지막으로 다시 풀어요`,
-  };
-  return text[roundNo];
+// 시험 회차 안내 문구(2차 시험만).
+export function roundDescription(roundNo: number): string | undefined {
+  return roundNo === 3 ? "1차·2차 시험 중 높은 점수가 최종 점수예요" : undefined;
 }
 
-// 단어 시험의 재시험 안내 문구(기존 호출용).
-export const RETEST_DESCRIPTION: Record<number, string> = {
-  2: retestDescription(2)!,
-  4: retestDescription(4)!,
-  5: retestDescription(5)!,
-};
-
 // 다음 시험을 시작하는 버튼 문구.
-export function startLabel(roundNo: number, kind: TestKind = "vocab"): string {
-  const noun = kind === "vocab" ? "단어" : "문제";
-  return retestDescription(roundNo, kind)
-    ? `틀린 ${noun} 다시 풀기 (${ROUND_TITLE[roundNo]})`
-    : `${ROUND_TITLE[roundNo]} 시작`;
+export function startLabel(roundNo: number): string {
+  return `${roundTitle(roundNo)} 시작`;
 }
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {

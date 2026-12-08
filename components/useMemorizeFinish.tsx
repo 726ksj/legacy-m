@@ -5,7 +5,7 @@ import { getTestStatus, roundTitle } from "../lib/test";
 import { testRoute, type TestKind } from "../lib/weekly";
 
 // 암기를 마치면 바로 시험을 볼지 묻는다.
-//  - 예: 내 진행에 맞는 회차(1차 시험, 재시험, 2차 시험…)가 강조된 시험 화면으로 간다.
+//  - 예: 내 진행에 맞는 회차(1차 시험 또는 2차 시험)가 강조된 시험 화면으로 간다.
 //    암기 화면은 닫고 이동해서, 시험 화면에서 뒤로 오면 학습 목록으로 돌아온다.
 //  - 아니오: 학습 목록으로 돌아간다.
 // finish를 암기 화면의 [완료]에 연결하고, finishPrompt를 화면 안에 그린다.

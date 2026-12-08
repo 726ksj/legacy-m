@@ -63,8 +63,8 @@ export async function fetchStudyItems(): Promise<StudyItem[]> {
 
   const all = [...fromCourses, ...personal];
 
-  // 2차 시험을 마쳤어도 재시험이 남았으면 학습에 계속 보이고 "진행 중"으로 다룬다.
-  // 단어는 서버 상태를 이미 모아 두었고, 어순/순서/문장 배열은 회차 현황으로 확인한다.
+  // 서버가 "완료"라고 해도 풀던 회차가 남아 있으면 학습에 계속 보이고 "진행 중"으로 다룬다.
+  // 단어는 서버 상태를 이미 모아 두었고, 나머지 유형은 회차 현황으로 확인한다.
   const resolved = await Promise.all(
     all.map(async (item): Promise<StudyItem | null> => {
       const { task } = item;

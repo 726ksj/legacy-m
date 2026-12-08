@@ -95,7 +95,7 @@ export default function WritingStudyScreen() {
   // 회차 현황 화면에서 넘겨 준 회차. 없으면 서버가 지금 풀 회차를 정한다.
   const round = Number(roundParam) || undefined;
   const [title, setTitle] = useState("");
-  // 이 회차에 나오는 문장들(1·2차 시험은 전체, 재시험은 틀린 문장만).
+  // 이 회차에 나오는 문장들(1·2차 시험 모두 전체 문장).
   const [sentences, setSentences] = useState<WritingSentence[]>([]);
   const [progress, setProgress] = useState<WritingProgress | null>(null);
   const [mode, setMode] = useState<Mode>("arrange");

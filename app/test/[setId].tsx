@@ -11,7 +11,7 @@ import { roundRoute, type TestKind } from "../../lib/weekly";
 import {
   friendlyTestError,
   getTestStatus,
-  retestDescription,
+  roundDescription,
   roundTitle,
   forfeitRound,
   forfeitVocabAttempt,
@@ -27,28 +27,29 @@ type Timing = "late" | "overdue" | null;
 
 const TIMING_LABEL = { late: "지각", overdue: "기한 초과" } as const;
 
-// 기한(주차 종료일)이 걸린 시험은 1차 시험과 2차 시험이고, 재시험에는 별도 기한이 없다.
+// 기한(주차 종료일)이 걸린 시험은 1차 시험과 2차 시험이다(복습에는 기한이 없다).
 const isExamRound = (roundNo: number) => roundNo === 1 || roundNo === 3;
 
 // 시험 회차 한 장. 끝낸 회차는 점수가 있는 작은 줄(눌러서 결과 보기)이고,
 // 지금 응시할 회차(current)는 테두리가 강조된 큰 카드에 시작 버튼이 들어 있다.
 function RoundCard({
-  kind,
   roundNo,
   round,
   timing,
   current,
+  skipped = false,
   actionLabel,
   starting,
   onStart,
   onPress,
 }: {
-  kind: TestKind;
   roundNo: number;
   round: TestRound | undefined;
   // 응시한 회차는 그 회차의 기록, 아직 안 푼 시험은 지금 시작하면 적용될 값.
   timing: Timing;
   current: boolean;
+  // 1차 시험 만점이라 볼 필요가 없어진 2차 시험: 흐리게, 누를 수 없게 보여 준다.
+  skipped?: boolean;
   actionLabel: string;
   starting: boolean;
   onStart: () => void;
@@ -66,6 +67,22 @@ function RoundCard({
     badge = "진행 중";
     badgeBg = "bg-amber-100";
     badgeText = "text-amber-700";
+  }
+
+  if (skipped) {
+    return (
+      <View className="flex-row items-center justify-between rounded-3xl border border-line bg-white/60 px-5 py-4">
+        <Text className="flex-1 pr-3 text-lg font-bold" style={{ color: colors.inkMuted }}>
+          {roundTitle(roundNo)}
+        </Text>
+        <View className="min-w-[72px] flex-row items-center justify-center gap-1 rounded-full bg-line px-3 py-1">
+          <Ionicons name="lock-closed" size={12} color={colors.inkMuted} />
+          <Text className="text-sm font-bold" style={{ color: colors.inkMuted }}>
+            면제
+          </Text>
+        </View>
+      </View>
+    );
   }
 
   if (current) {
@@ -100,11 +117,11 @@ function RoundCard({
         <Text className="mt-1 text-sm font-semibold text-red-500">
           {"시험 중 앱을 1분 넘게 나가면\n푼 데까지 그대로 제출돼요"}
         </Text>
-        {(round?.status === "in_progress" || retestDescription(roundNo, kind)) && (
+        {(round?.status === "in_progress" || roundDescription(roundNo)) && (
           <Text className="mt-1 text-sm text-ink-soft">
             {round?.status === "in_progress"
               ? "풀던 시험을 이어서 풀어요"
-              : retestDescription(roundNo, kind)}
+              : roundDescription(roundNo)}
           </Text>
         )}
         <Pressable
@@ -154,7 +171,7 @@ function RoundCard({
         <Text className="mt-1 text-sm text-ink-soft">
           {round
             ? `${round.correct_count ?? 0} / ${round.total_count} 정답`
-            : (retestDescription(roundNo, kind) ?? "아직 시작하지 않았어요")}
+            : (roundDescription(roundNo) ?? "아직 시작하지 않았어요")}
         </Text>
       </View>
       <View className="flex-row items-center gap-1">
@@ -169,7 +186,7 @@ function RoundCard({
   );
 }
 
-// 복습 카드: 시험(2~5회)을 모두 마친 뒤 점수에 반영되지 않는 다시 풀기를 시작한다.
+// 복습 카드: 시험을 끝낸 뒤 점수에 반영되지 않는 다시 풀기를 시작한다.
 function ReviewCard({
   review,
   starting,
@@ -290,16 +307,23 @@ export default function TestOverviewScreen() {
   const inProgress = status?.rounds.find(
     (round) => round.status === "in_progress",
   );
+  const allDone = status !== null && !inProgress && status.next_round === null;
   // 아직 시작하지 않은 시험(1차·2차). 기한이 지났다면 지각 안내 대상이다.
-  const pendingExams = [1, 3].filter(
-    (n) => !status?.rounds.some((round) => round.round_no === n),
-  );
+  // 1차 시험을 모두 맞혀 시험이 끝났으면 2차 시험은 볼 필요가 없으니 안내하지 않는다.
+  const pendingExams = allDone
+    ? []
+    : [1, 3].filter((n) => !status?.rounds.some((round) => round.round_no === n));
+  const firstRound = status?.rounds.find((round) => round.round_no === 1);
+  const skippedSecond =
+    allDone &&
+    firstRound?.status === "completed" &&
+    firstRound.correct_count === firstRound.total_count &&
+    !status?.rounds.some((round) => round.round_no === 3);
   const timingOf = (roundNo: number, round: TestRound | undefined): Timing => {
     if (round) return round.is_overdue ? "overdue" : round.is_late ? "late" : null;
     if (!isExamRound(roundNo) || !status) return null;
     return status.is_overdue ? "overdue" : status.is_late ? "late" : null;
   };
-  const allDone = status !== null && !inProgress && status.next_round === null;
 
   const onPrimary = async () => {
     if (!status) return;
@@ -349,7 +373,7 @@ export default function TestOverviewScreen() {
     : status?.next_round
       ? status.rounds.length === 0
         ? "테스트 시작"
-        : startLabel(status.next_round, kind)
+        : startLabel(status.next_round)
       : "";
 
   return (
@@ -412,23 +436,24 @@ export default function TestOverviewScreen() {
           {status && (
             <>
               <View className="gap-3">
-                {/* 응시한 회차(끝낸 것)와 지금 응시할 회차만 순서대로 보인다. 아직 오지 않은 회차와 건너뛴 재시험은 나오지 않는다. */}
-                {[1, 2, 3, 4, 5]
+                {/* 응시한 시험(끝낸 것)과 지금 응시할 시험, 1차 만점으로 면제된 2차 시험이 순서대로 보인다. */}
+                {[1, 3]
                   .filter(
                     (roundNo) =>
                       status.rounds.some(
                         (round) => round.round_no === roundNo,
                       ) ||
-                      status.next_round === roundNo,
+                      status.next_round === roundNo ||
+                      (roundNo === 3 && skippedSecond),
                   )
                   .map((roundNo) => (
                     <RoundCard
                       key={roundNo}
-                      kind={kind}
                       roundNo={roundNo}
                       round={status.rounds.find(
                         (round) => round.round_no === roundNo,
                       )}
+                      skipped={roundNo === 3 && skippedSecond}
                       current={
                         !allDone &&
                         (inProgress
@@ -458,6 +483,15 @@ export default function TestOverviewScreen() {
                     />
                   ))}
               </View>
+
+              {allDone && status.total_score !== null && (
+                <View className="items-center rounded-3xl border border-line bg-white px-5 py-5">
+                  <Text className="text-sm font-semibold text-ink-soft">최종 점수</Text>
+                  <Text className="mt-1 text-3xl font-extrabold text-berry">
+                    {Math.round(status.total_score)}점
+                  </Text>
+                </View>
+              )}
 
               {status.review?.available && (
                 <ReviewCard review={status.review} starting={starting} onStart={onReview} />
