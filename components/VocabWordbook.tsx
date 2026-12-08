@@ -5,7 +5,8 @@ import {
   ScrollView,
   useWindowDimensions,
   View,
-  type GestureResponderEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,8 +20,8 @@ interface WordbookWord {
   meaning: string;
 }
 
-// 확대/축소 단계: 70%부터 150%까지 10%씩(100% = 기본 글자 크기).
-const ZOOM_STEPS = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5] as const;
+// 확대/축소 단계(100% = 기본 글자 크기).
+const ZOOM_STEPS = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5] as const;
 const DEFAULT_ZOOM = ZOOM_STEPS.indexOf(1);
 // 한 열에 들어가는 단어 수. 한 쪽 = 열 수 × 이만큼.
 const ROWS_PER_COLUMN = 30;
@@ -31,34 +32,20 @@ const SIDE_PADDING = 16;
 // 표의 선 색. 칸 사이는 가는 선, 왼쪽 열과 오른쪽 열 사이는 굵은 선.
 const GRID = "#f0d3dd";
 
-// 두 손가락 사이 거리(표 안에서 오므리거나 벌려 확대/축소할 때 쓴다).
-function touchDistance(event: GestureResponderEvent) {
-  const [a, b] = event.nativeEvent.touches;
-  return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
-}
-
-// 배율에 가장 가까운 단계.
-function nearestZoomIndex(zoom: number) {
-  let best = 0;
-  ZOOM_STEPS.forEach((step, i) => {
-    if (Math.abs(step - zoom) < Math.abs(ZOOM_STEPS[best] - zoom)) best = i;
-  });
-  return best;
-}
-
-// 단어장 보기: 번호 · 단어 · 뜻을 표처럼 늘어놓는다. 화면 너비와 확대 정도에 맞춰
-// 여러 열로 나누고(작게 보면 열이 늘고, 크게 보면 줄어든다), 한 쪽에 다 안 들어가면 쪽을 넘긴다.
+// 단어장 보기: 번호 · 단어 · 뜻을 표처럼 늘어놓는다. 화면 너비와 확대 정도에 맞춰 열 수를 정하고
+// (휴대폰은 1열, 넓은 화면은 2열), 한 쪽(열 수 × 30개)씩 나눠 좌우로 넘겨 본다.
+// 쪽은 표를 좌우로 밀거나 위쪽 범위 옆의 ‹ › 로 넘긴다.
 export default function VocabWordbook({ setId }: { setId: string }) {
   const { width } = useWindowDimensions();
   const [words, setWords] = useState<WordbookWord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM);
-  // 지금 보고 있는 쪽의 첫 단어 위치. 확대 정도가 바뀌어도 이 단어가 든 쪽을 보여 준다.
-  const [firstIndex, setFirstIndex] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
-  // 두 손가락으로 표를 오므리거나 벌리기 시작했을 때의 거리와 배율.
-  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pagerWidth, setPagerWidth] = useState(0);
+  const pagerRef = useRef<ScrollView>(null);
+  // 지금 쪽의 첫 단어 위치. 확대 정도가 바뀌어 한 쪽의 크기가 달라져도 이 단어가 든 쪽을 보여 준다.
+  const anchor = useRef(0);
 
   const load = useCallback(async () => {
     setError(null);
@@ -90,15 +77,15 @@ export default function VocabWordbook({ setId }: { setId: string }) {
   const usable = Math.min(width, 900) - SIDE_PADDING * 2;
   const columns = Math.max(1, Math.min(MAX_COLUMNS, Math.floor(usable / (MIN_CELL_WIDTH * zoom))));
   const pageSize = columns * ROWS_PER_COLUMN;
-  const pageStart = Math.floor(firstIndex / pageSize) * pageSize;
-  const pageWords = words.slice(pageStart, pageStart + pageSize);
-  const rowCount = Math.ceil(pageWords.length / columns);
   const total = words.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(pageIndex, pageCount - 1);
+  const pageStart = page * pageSize;
+  const pageEnd = Math.min(total, pageStart + pageSize);
   const digits = Math.max(2, String(total).length);
   const pad = (n: number) => String(n).padStart(digits, "0");
-  const pageEnd = pageStart + pageWords.length;
-  const hasPrev = pageStart > 0;
-  const hasNext = pageEnd < total;
+  const hasPrev = page > 0;
+  const hasNext = page < pageCount - 1;
 
   const fontWord = 15 * zoom;
   const fontMeaning = 14 * zoom;
@@ -109,28 +96,26 @@ export default function VocabWordbook({ setId }: { setId: string }) {
   const noWidth = fontNo * Math.max(2.3, digits * 0.7) + 16;
   const oneLine = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 } as const;
 
-  const goToPage = (index: number) => {
-    setFirstIndex(index);
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  };
+  // 한 쪽의 크기가 바뀌면(확대/축소로 열 수가 바뀜) 보던 단어가 든 쪽으로 옮긴다.
+  useEffect(() => {
+    const next = Math.floor(anchor.current / pageSize);
+    setPageIndex(next);
+    if (pagerWidth > 0) pagerRef.current?.scrollTo({ x: next * pagerWidth, animated: false });
+  }, [pageSize, pagerWidth]);
 
-  // 표 안에서 두 손가락을 벌리면 확대, 오므리면 축소(10%씩 단계에 맞춘다).
-  const onTouchStart = (event: GestureResponderEvent) => {
-    if (event.nativeEvent.touches.length === 2) {
-      pinch.current = { distance: touchDistance(event), zoom };
-    }
+  const showPage = (next: number) => {
+    setPageIndex(next);
+    anchor.current = next * pageSize;
   };
-  const onTouchMove = (event: GestureResponderEvent) => {
-    if (event.nativeEvent.touches.length !== 2) return;
-    if (!pinch.current) {
-      pinch.current = { distance: touchDistance(event), zoom };
-      return;
-    }
-    const target = (pinch.current.zoom * touchDistance(event)) / pinch.current.distance;
-    setZoomIndex(nearestZoomIndex(target));
+  const goToPage = (next: number) => {
+    showPage(next);
+    pagerRef.current?.scrollTo({ x: next * pagerWidth, animated: true });
   };
-  const onTouchEnd = (event: GestureResponderEvent) => {
-    if (event.nativeEvent.touches.length < 2) pinch.current = null;
+  // 표를 좌우로 밀면 가장 가까운 쪽으로 맞춰지고(pagingEnabled), 위쪽 범위도 그 쪽으로 바뀐다.
+  const onPagerScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (pagerWidth <= 0) return;
+    const next = Math.round(event.nativeEvent.contentOffset.x / pagerWidth);
+    if (next !== page && next >= 0 && next < pageCount) showPage(next);
   };
 
   // 한 칸(번호 · 단어 · 뜻). 제목 줄과 단어 줄이 같은 칸을 써서 위치가 정확히 맞는다.
@@ -141,14 +126,83 @@ export default function VocabWordbook({ setId }: { setId: string }) {
   });
   const CELL = "h-full justify-center px-2";
 
+  // 한 쪽의 표. 한 줄에 열 수만큼 단어가 들어가고, 왼쪽 열이 먼저 위에서 아래로 채워진다.
+  const renderTable = (start: number) => {
+    const pageWords = words.slice(start, start + pageSize);
+    const rowCount = Math.ceil(pageWords.length / columns);
+    return (
+      <View className="overflow-hidden rounded-2xl bg-white" style={{ borderWidth: 1, borderColor: GRID }}>
+        <View className="flex-row bg-blush" style={{ height: rowHeight }}>
+          {Array.from({ length: columns }, (_, c) => (
+            <View key={c} className="flex-1 flex-row">
+              <View className={`${CELL} items-center`} style={cellStyle("no", c)}>
+                <Text {...oneLine} className="font-semibold text-ink-soft" style={{ fontSize: fontNo }}>
+                  번호
+                </Text>
+              </View>
+              <View className={CELL} style={cellStyle("word", c)}>
+                <Text {...oneLine} className="font-semibold text-ink-soft" style={{ fontSize: fontNo }}>
+                  단어
+                </Text>
+              </View>
+              <View className={CELL} style={cellStyle("meaning", c)}>
+                <Text {...oneLine} className="font-semibold text-ink-soft" style={{ fontSize: fontNo }}>
+                  뜻
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {Array.from({ length: rowCount }, (_, r) => (
+          <View
+            key={r}
+            className="flex-row"
+            style={{ height: rowHeight, borderTopWidth: 1, borderColor: GRID }}
+          >
+            {Array.from({ length: columns }, (_, c) => {
+              const i = c * rowCount + r;
+              const word = pageWords[i];
+              return (
+                <View key={c} className="flex-1 flex-row">
+                  <View className={`${CELL} items-center`} style={cellStyle("no", c)}>
+                    {word && (
+                      <Text {...oneLine} className="text-ink-soft" style={{ fontSize: fontNo }}>
+                        {pad(start + i + 1)}
+                      </Text>
+                    )}
+                  </View>
+                  <View className={CELL} style={cellStyle("word", c)}>
+                    {word && (
+                      <Text {...oneLine} className="font-bold text-ink" style={{ fontSize: fontWord }}>
+                        {word.word}
+                      </Text>
+                    )}
+                  </View>
+                  <View className={CELL} style={cellStyle("meaning", c)}>
+                    {word && (
+                      <Text {...oneLine} className="text-ink" style={{ fontSize: fontMeaning }}>
+                        {word.meaning}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    );
+  };
+
   return (
     <View className="flex-1">
       {/* 위: 지금 쪽의 범위(쪽이 여럿이면 화살표로 넘긴다), 오른쪽: 축소 · 배율 · 확대. */}
       <View className="flex-row items-center gap-2 px-4 pb-3 pt-4">
         <View className="h-11 flex-1 flex-row items-center justify-center rounded-full bg-white">
-          {(hasPrev || hasNext) && (
+          {pageCount > 1 && (
             <Pressable
-              onPress={() => goToPage(Math.max(0, pageStart - pageSize))}
+              onPress={() => goToPage(page - 1)}
               disabled={!hasPrev}
               hitSlop={8}
               className="px-2"
@@ -160,9 +214,9 @@ export default function VocabWordbook({ setId }: { setId: string }) {
           <Text className="text-base font-bold text-ink-soft" numberOfLines={1}>
             {total === 0 ? "0개" : `${pad(pageStart + 1)}-${pad(pageEnd)} / ${total}개`}
           </Text>
-          {(hasPrev || hasNext) && (
+          {pageCount > 1 && (
             <Pressable
-              onPress={() => goToPage(pageEnd)}
+              onPress={() => goToPage(page + 1)}
               disabled={!hasNext}
               hitSlop={8}
               className="px-2"
@@ -204,77 +258,27 @@ export default function VocabWordbook({ setId }: { setId: string }) {
           </Text>
         </View>
       ) : (
-        <ScrollView ref={scrollRef} contentContainerClassName="px-4 pb-10">
-          <View
-            onTouchStart={onTouchStart}
-            onTouchMove={onTouchMove}
-            onTouchEnd={onTouchEnd}
-            onTouchCancel={onTouchEnd}
-            className="overflow-hidden rounded-2xl bg-white"
-            style={{ borderWidth: 1, borderColor: GRID }}
-          >
-            {/* 제목 줄 */}
-            <View className="flex-row bg-blush" style={{ height: rowHeight }}>
-              {Array.from({ length: columns }, (_, c) => (
-                <View key={c} className="flex-1 flex-row">
-                  <View className={`${CELL} items-center`} style={cellStyle("no", c)}>
-                    <Text {...oneLine} className="font-semibold text-ink-soft" style={{ fontSize: fontNo }}>
-                      번호
-                    </Text>
-                  </View>
-                  <View className={CELL} style={cellStyle("word", c)}>
-                    <Text {...oneLine} className="font-semibold text-ink-soft" style={{ fontSize: fontNo }}>
-                      단어
-                    </Text>
-                  </View>
-                  <View className={CELL} style={cellStyle("meaning", c)}>
-                    <Text {...oneLine} className="font-semibold text-ink-soft" style={{ fontSize: fontNo }}>
-                      뜻
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-
-            {/* 한 줄에 열 수만큼 단어가 들어간다. 왼쪽 열이 먼저 위에서 아래로 채워진다. */}
-            {Array.from({ length: rowCount }, (_, r) => (
-              <View
-                key={r}
-                className="flex-row"
-                style={{ height: rowHeight, borderTopWidth: 1, borderColor: GRID }}
-              >
-                {Array.from({ length: columns }, (_, c) => {
-                  const i = c * rowCount + r;
-                  const word = pageWords[i];
-                  return (
-                    <View key={c} className="flex-1 flex-row">
-                      <View className={`${CELL} items-center`} style={cellStyle("no", c)}>
-                        {word && (
-                          <Text {...oneLine} className="text-ink-soft" style={{ fontSize: fontNo }}>
-                            {pad(pageStart + i + 1)}
-                          </Text>
-                        )}
-                      </View>
-                      <View className={CELL} style={cellStyle("word", c)}>
-                        {word && (
-                          <Text {...oneLine} className="font-bold text-ink" style={{ fontSize: fontWord }}>
-                            {word.word}
-                          </Text>
-                        )}
-                      </View>
-                      <View className={CELL} style={cellStyle("meaning", c)}>
-                        {word && (
-                          <Text {...oneLine} className="text-ink" style={{ fontSize: fontMeaning }}>
-                            {word.meaning}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-                  );
-                })}
+        // 쪽마다 화면 너비 한 칸. 지금 쪽과 양옆 쪽만 그린다(단어가 많아도 가볍게).
+        <ScrollView
+          ref={pagerRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onLayout={(event) => setPagerWidth(event.nativeEvent.layout.width)}
+          onScroll={onPagerScroll}
+          scrollEventThrottle={16}
+          className="flex-1"
+        >
+          {pagerWidth > 0 &&
+            Array.from({ length: pageCount }, (_, p) => (
+              <View key={p} style={{ width: pagerWidth }}>
+                {Math.abs(p - page) <= 1 && (
+                  <ScrollView contentContainerClassName="px-4 pb-10">
+                    {renderTable(p * pageSize)}
+                  </ScrollView>
+                )}
               </View>
             ))}
-          </View>
         </ScrollView>
       )}
     </View>
