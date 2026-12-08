@@ -42,7 +42,9 @@ export default function VocabWordbook({ setId }: { setId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM);
   const [pageIndex, setPageIndex] = useState(0);
-  const [pagerWidth, setPagerWidth] = useState(0);
+  // 좌우로 넘기는 영역의 크기. 쪽마다 이 크기를 주어야 쪽 안에서 위아래로 스크롤된다.
+  const [pager, setPager] = useState({ width: 0, height: 0 });
+  const pagerWidth = pager.width;
   const pagerRef = useRef<ScrollView>(null);
   // 지금 쪽의 첫 단어 위치. 확대 정도가 바뀌어 한 쪽의 크기가 달라져도 이 단어가 든 쪽을 보여 준다.
   const anchor = useRef(0);
@@ -264,16 +266,19 @@ export default function VocabWordbook({ setId }: { setId: string }) {
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
-          onLayout={(event) => setPagerWidth(event.nativeEvent.layout.width)}
+          onLayout={(event) => {
+            const { width: w, height: h } = event.nativeEvent.layout;
+            setPager((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+          }}
           onScroll={onPagerScroll}
           scrollEventThrottle={16}
           className="flex-1"
         >
           {pagerWidth > 0 &&
             Array.from({ length: pageCount }, (_, p) => (
-              <View key={p} style={{ width: pagerWidth }}>
+              <View key={p} style={{ width: pagerWidth, height: pager.height }}>
                 {Math.abs(p - page) <= 1 && (
-                  <ScrollView contentContainerClassName="px-4 pb-10">
+                  <ScrollView className="flex-1" contentContainerClassName="px-4 pb-10">
                     {renderTable(p * pageSize)}
                   </ScrollView>
                 )}
