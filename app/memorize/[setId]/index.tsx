@@ -38,7 +38,7 @@ function VocabMemorizeMenu({ setId }: { setId: string }) {
                   <Ionicons name="arrow-forward" size={18} color={mode.fg} />
                 </View>
               </View>
-              <Text className="mt-4 text-[15px] leading-6 text-ink-soft">
+              <Text className="mt-4 text-[15px] leading-6 text-ink-soft" numberOfLines={1}>
                 {mode.description}
               </Text>
             </Pressable>

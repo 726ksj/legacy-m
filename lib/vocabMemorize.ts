@@ -7,7 +7,7 @@ export const VOCAB_MEMORIZE_MODES = [
   {
     key: "wordbook",
     title: "단어장 보기",
-    description: "이번 단어를 한눈에 훑어보고\n외울 단어에 별표를 해요",
+    description: "단어와 뜻을 한눈에 훑어봐요",
     icon: "book",
     bg: "#e9f7f1",
     fg: "#1f8a5f",
@@ -15,7 +15,7 @@ export const VOCAB_MEMORIZE_MODES = [
   {
     key: "mine",
     title: "나만의 암기",
-    description: "별표한 단어만 모아서\n카드로 넘기며 외워요",
+    description: "별표한 단어만 모아 외워요",
     icon: "star",
     bg: "#fff4d9",
     fg: "#b7791f",
@@ -23,7 +23,7 @@ export const VOCAB_MEMORIZE_MODES = [
   {
     key: "practice",
     title: "암기 연습",
-    description: "제한 시간 안에 뜻을 맞히며\n얼마나 외웠는지 확인해요",
+    description: "뜻을 맞히며 실력을 확인해요",
     icon: "timer",
     bg: "#e7f0fb",
     fg: "#2f6fb5",
