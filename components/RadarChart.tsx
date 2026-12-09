@@ -23,13 +23,13 @@ const RINGS = [20, 40, 60, 80, 100];
 // 축 이름이 들어갈 바깥 여백. 옆 꼭짓점의 이름은 두 줄(두 글자씩)이라 좌우 여백이 작아도 된다.
 const LABEL_GAP = 12;
 const LABEL_FONT = 13;
-const PAD_X = 40;
+const PAD_X = 34;
 const PAD_Y = 34;
 
 export default function RadarChart({
   labels,
   series,
-  maxSize = 340,
+  maxSize = 440,
 }: {
   labels: string[];
   series: RadarSeries[];
