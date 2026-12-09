@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../../components/AppText";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -19,6 +19,7 @@ import {
 } from "../../lib/writing";
 import { forfeitRound, roundTitle } from "../../lib/test";
 import { useTestExitGuard } from "../../lib/useTestExitGuard";
+import QuestionTimer from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
 
 type Mode = "arrange" | "result" | "summary";
@@ -102,6 +103,7 @@ export default function WritingStudyScreen() {
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const [attempt, setAttempt] = useState<WritingAttemptStart | null>(null);
@@ -177,21 +179,21 @@ export default function WritingStudyScreen() {
   const sentence = sentences[index];
   const isLast = index === sentences.length - 1;
 
-  const submit = async () => {
-    if (!attempt) return;
+  // 답을 서버에 보내 확정한다. 시간 초과는 빈 배열(자동 오답)로 보낸다.
+  const submit = async (ids: number[]) => {
+    if (!attempt || submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      const submitted = await submitWritingAttempt(
-        attempt.attempt_id,
-        selectedIds,
-      );
+      const submitted = await submitWritingAttempt(attempt.attempt_id, ids);
       setResult(submitted);
       await refreshProgress();
       setMode("result");
     } catch (e) {
       setError(friendlyWritingError(e));
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -284,6 +286,12 @@ export default function WritingStudyScreen() {
 
           {mode === "arrange" && attempt && (
             <>
+              <QuestionTimer
+                resetKey={attempt.attempt_id}
+                running={!busy}
+                onExpire={() => submit([])}
+              />
+
               <View className="rounded-3xl border border-line bg-white px-6 py-6 shadow-sm shadow-brand/20">
                 <View className="flex-row items-center justify-between">
                   <View className="self-start rounded-full bg-cream px-3 py-1">
@@ -389,7 +397,7 @@ export default function WritingStudyScreen() {
                 </View>
               </View>
 
-              {!result.is_correct && result.submitted_chunks && (
+              {!result.is_correct && result.submitted_chunks && result.submitted_chunks.length > 0 && (
                 <View className="rounded-3xl border border-line bg-white px-5 py-5">
                   <Text className="mb-2 text-sm font-bold text-ink-soft">
                     내 답안
@@ -508,7 +516,7 @@ export default function WritingStudyScreen() {
                 label="정답 확인"
                 disabled={selectedIds.length !== attempt.pieces.length}
                 loading={busy}
-                onPress={submit}
+                onPress={() => submit(selectedIds)}
               />
             </View>
           </View>

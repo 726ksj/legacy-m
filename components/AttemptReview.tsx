@@ -9,6 +9,7 @@ type Filter = "wrong" | "all";
 // 문항 하나: 단어, 내가 고른 답(오답이면 빨강), 정답(초록), 예시 문장과 그 뜻.
 function QuestionRow({ question }: { question: AttemptQuestion }) {
   const wrong = question.is_correct === false;
+  const timedOut = question.selected_index === -1;
   const picked =
     question.selected_index !== null
       ? question.choices[question.selected_index]
@@ -42,6 +43,9 @@ function QuestionRow({ question }: { question: AttemptQuestion }) {
           </Text>
         </View>
       </View>
+      {wrong && timedOut && (
+        <Text className="mt-2 text-base text-red-500">시간 초과</Text>
+      )}
       {wrong && picked && (
         <Text className="mt-2 text-base text-red-500">
           내가 고른 답: {picked}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../../components/AppText";
 import { router, useLocalSearchParams } from "expo-router";
@@ -14,6 +14,7 @@ import {
 } from "../../lib/wrongNotes";
 import AnswerActions from "../../components/AnswerActions";
 import ChoiceButton from "../../components/ChoiceButton";
+import QuestionTimer, { TIMED_OUT_INDEX } from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
 
 const firstUnanswered = (session: ReviewSession) =>
@@ -147,6 +148,7 @@ export default function ReviewScreen() {
   const [showResult, setShowResult] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   // 보기를 눌러 둔(아직 확정하지 않은) 번호. 확인을 눌러야 답이 확정된다.
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -180,27 +182,27 @@ export default function ReviewScreen() {
   const answered =
     question?.selected_index !== null && question?.selected_index !== undefined;
 
-  const onConfirm = async () => {
-    if (
-      !session ||
-      !question ||
-      answered ||
-      submitting ||
-      pendingIndex === null
-    )
-      return;
+  // 답을 서버에 보내 확정한다. 시간 초과는 선택 번호 -1(자동 오답)로 보낸다.
+  const submitAnswer = async (selected: number) => {
+    if (!session || !question || answered || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
-      await answerReviewQuestion(session.id, question.position, pendingIndex);
+      await answerReviewQuestion(session.id, question.position, selected);
       // 서버가 확정한 정답/예시 문장을 다시 받아 화면에 반영한다.
       setSession(await getReviewSession(session.id));
       setPendingIndex(null);
     } catch (e) {
       setError(friendlyReviewError(e));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
+  };
+
+  const onConfirm = () => {
+    if (pendingIndex !== null) submitAnswer(pendingIndex);
   };
 
   const onNext = () => {
@@ -245,14 +247,13 @@ export default function ReviewScreen() {
       ) : (
         question && (
           <ScrollView contentContainerClassName="px-6 py-6 gap-6">
-            <View className="h-2 rounded-full bg-white">
-              <View
-                className="h-2 rounded-full bg-brand"
-                style={{
-                  width: `${(question.position / session.total_count) * 100}%`,
-                }}
+            {!answered && (
+              <QuestionTimer
+                resetKey={question.position}
+                running={!submitting}
+                onExpire={() => submitAnswer(TIMED_OUT_INDEX)}
               />
-            </View>
+            )}
 
             <View className="items-center rounded-3xl border border-line bg-white px-4 py-10 shadow-sm shadow-brand/20">
               <Text className="text-center text-4xl font-extrabold text-ink">

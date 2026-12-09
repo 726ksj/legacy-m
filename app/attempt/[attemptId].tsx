@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../../components/AppText";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -8,6 +8,7 @@ import { brandGradient, colors } from "../../lib/theme";
 import AnswerActions from "../../components/AnswerActions";
 import AttemptReview from "../../components/AttemptReview";
 import ChoiceButton from "../../components/ChoiceButton";
+import QuestionTimer, { TIMED_OUT_INDEX } from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
 import { useTestExitGuard } from "../../lib/useTestExitGuard";
 import {
@@ -122,6 +123,7 @@ export default function AttemptScreen() {
   const [showResult, setShowResult] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   // 보기를 눌러 둔(아직 확정하지 않은) 번호. 확인을 눌러야 답이 확정된다.
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -156,27 +158,27 @@ export default function AttemptScreen() {
   const answered =
     question?.selected_index !== null && question?.selected_index !== undefined;
 
-  const onConfirm = async () => {
-    if (
-      !attempt ||
-      !question ||
-      answered ||
-      submitting ||
-      pendingIndex === null
-    )
-      return;
+  // 답을 서버에 보내 확정한다. 시간 초과는 선택 번호 -1(자동 오답)로 보낸다.
+  const submitAnswer = async (selected: number) => {
+    if (!attempt || !question || answered || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
-      await answerQuestion(attempt.id, question.position, pendingIndex);
+      await answerQuestion(attempt.id, question.position, selected);
       // 서버가 확정한 정답/예시 문장을 다시 받아 화면에 반영한다.
       setAttempt(await getAttempt(attempt.id));
       setPendingIndex(null);
     } catch (e) {
       setError(friendlyTestError(e));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
+  };
+
+  const onConfirm = () => {
+    if (pendingIndex !== null) submitAnswer(pendingIndex);
   };
 
   const onNext = () => {
@@ -231,16 +233,13 @@ export default function AttemptScreen() {
         question && (
           <View className="flex-1">
           <ScrollView className="flex-1" contentContainerClassName="px-6 py-6 gap-6">
-            <View>
-              <View className="h-2 rounded-full bg-white">
-                <View
-                  className="h-2 rounded-full bg-brand"
-                  style={{
-                    width: `${(question.position / attempt.total_count) * 100}%`,
-                  }}
-                />
-              </View>
-            </View>
+            {!answered && (
+              <QuestionTimer
+                resetKey={question.position}
+                running={!submitting}
+                onExpire={() => submitAnswer(TIMED_OUT_INDEX)}
+              />
+            )}
 
             <View className="items-center rounded-3xl border border-line bg-white px-4 py-10 shadow-sm shadow-brand/20">
               <View className="rounded-full bg-cream px-3 py-1">

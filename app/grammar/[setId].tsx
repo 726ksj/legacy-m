@@ -224,7 +224,7 @@ export default function GrammarScreen() {
       if (left <= 0) submit(null);
     };
     tick();
-    const timer = setInterval(tick, 100);
+    const timer = setInterval(tick, 10);
     return () => clearInterval(timer);
   }, [deadline, submit]);
 
@@ -251,8 +251,7 @@ export default function GrammarScreen() {
   const isLast =
     progress !== null && !progress.questions.some((q, i) => i > position && !q.answered);
   const limitMs = (attempt?.time_limit_seconds ?? 10) * 1000;
-  const secondsLeft = Math.ceil(remainingMs / 1000);
-  const urgent = secondsLeft <= 3;
+  const urgent = remainingMs <= 3000;
 
   // 시험 중에는 뒤로가기를 막고, 앱을 나가면 그 상태 그대로 제출한다.
   const examActive = progress !== null && !showSummary && !progress.completed;
@@ -291,13 +290,6 @@ export default function GrammarScreen() {
         </View>
       ) : (
         <ScrollView contentContainerClassName="px-6 py-6 gap-5">
-          <View className="h-2 rounded-full bg-white">
-            <View
-              className="h-2 rounded-full bg-brand"
-              style={{ width: `${((position + 1) / Math.max(total, 1)) * 100}%` }}
-            />
-          </View>
-
           {!attempt.answered && (
             <View className="gap-2">
               <View className="flex-row items-center justify-between">
@@ -306,8 +298,9 @@ export default function GrammarScreen() {
                 </Text>
                 <Text
                   className={`text-xl font-extrabold ${urgent ? "text-red-500" : "text-berry"}`}
+                  style={{ fontVariant: ["tabular-nums"] }}
                 >
-                  {secondsLeft}초
+                  {(remainingMs / 1000).toFixed(2)}초
                 </Text>
               </View>
               <View className="h-2.5 overflow-hidden rounded-full bg-white">
@@ -369,11 +362,7 @@ export default function GrammarScreen() {
                   attempt.is_correct ? "text-emerald-700" : "text-red-600"
                 }`}
               >
-                {attempt.is_correct
-                  ? "정답이에요!"
-                  : attempt.timed_out
-                    ? "시간이 지났어요"
-                    : "아쉬워요"}
+                {attempt.is_correct ? "정답이에요!" : "아쉬워요"}
               </Text>
               {attempt.answer && (
                 <Text className="mt-1 text-base text-ink">정답: {attempt.answer}</Text>

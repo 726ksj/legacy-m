@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -12,6 +12,7 @@ import {
   type SentenceAttempt,
   type SentenceProgress,
 } from "../../lib/sentence";
+import QuestionTimer from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
 import { forfeitRound, roundTitle } from "../../lib/test";
 import { useTestExitGuard } from "../../lib/useTestExitGuard";
@@ -97,6 +98,7 @@ export default function SentenceScreen() {
   const [showSummary, setShowSummary] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   // i번째 문제를 서버에서 받아 온다(처음이면 서버가 섞고, 다시 열면 같은 배치).
@@ -145,19 +147,26 @@ export default function SentenceScreen() {
     setPicked(at === -1 ? [...picked, place] : picked.slice(0, at));
   };
 
-  const onConfirm = async () => {
-    if (!attempt || !complete) return;
+  // 답을 서버에 보내 확정한다. 시간 초과는 빈 배열(자동 오답)로 보낸다.
+  const submitAnswer = async (order: number[]) => {
+    if (!attempt || attempt.answered || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
-      const result = await answerSentenceQuestion(attempt.attempt_id, picked);
+      const result = await answerSentenceQuestion(attempt.attempt_id, order);
       setAttempt(result);
       setProgress(await getSentenceProgress(setId, round));
     } catch (e) {
       setError(friendlySentenceError(e));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
+  };
+
+  const onConfirm = () => {
+    if (complete) submitAnswer(picked);
   };
 
   const onNext = async () => {
@@ -227,12 +236,13 @@ export default function SentenceScreen() {
         </View>
       ) : (
         <ScrollView contentContainerClassName="px-6 py-6 gap-5">
-          <View className="h-2 rounded-full bg-white">
-            <View
-              className="h-2 rounded-full bg-brand"
-              style={{ width: `${((position + 1) / Math.max(questionCount, 1)) * 100}%` }}
+          {!attempt.answered && (
+            <QuestionTimer
+              resetKey={attempt.attempt_id}
+              running={!submitting}
+              onExpire={() => submitAnswer([])}
             />
-          </View>
+          )}
 
           <View
             className="rounded-3xl px-5 py-5"
@@ -332,9 +342,11 @@ export default function SentenceScreen() {
                   ? "정답이에요!"
                   : `아쉬워요 · ${attempt.correct_positions ?? 0}/${total}개 자리가 맞았어요`}
               </Text>
-              <Text className="mt-1 text-base text-ink">
-                내 순서: {chosenLabels.map((l) => `(${l})`).join(" → ")}
-              </Text>
+              {chosenLabels.length > 0 && (
+                <Text className="mt-1 text-base text-ink">
+                  내 순서: {chosenLabels.map((l) => `(${l})`).join(" → ")}
+                </Text>
+              )}
               <Text className="mt-0.5 text-base text-ink">
                 정답: {attempt.correct_order?.map((l) => `(${l})`).join(" → ")}
               </Text>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -14,6 +14,7 @@ import {
 } from "../../lib/order";
 import AnswerActions from "../../components/AnswerActions";
 import ChoiceButton from "../../components/ChoiceButton";
+import QuestionTimer, { TIMED_OUT_INDEX } from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
 import { forfeitRound, roundTitle } from "../../lib/test";
 import { useTestExitGuard } from "../../lib/useTestExitGuard";
@@ -99,6 +100,7 @@ export default function OrderScreen() {
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   // i번째 문제를 서버에서 받아 온다(처음이면 서버가 섞고, 다시 열면 같은 배치).
@@ -138,12 +140,14 @@ export default function OrderScreen() {
     load().finally(() => setLoading(false));
   }, [load]);
 
-  const onConfirm = async () => {
-    if (!attempt || pendingIndex === null) return;
+  // 답을 서버에 보내 확정한다. 시간 초과는 선택 번호 -1(자동 오답)로 보낸다.
+  const submitAnswer = async (selected: number) => {
+    if (!attempt || attempt.answered || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
-      const result = await answerOrderQuestion(attempt.attempt_id, pendingIndex);
+      const result = await answerOrderQuestion(attempt.attempt_id, selected);
       setAttempt(result);
       setCorrectOption(result.correct_option);
       setPendingIndex(null);
@@ -152,8 +156,13 @@ export default function OrderScreen() {
     } catch (e) {
       setError(friendlyOrderError(e));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
+  };
+
+  const onConfirm = () => {
+    if (pendingIndex !== null) submitAnswer(pendingIndex);
   };
 
   const onNext = async () => {
@@ -219,12 +228,13 @@ export default function OrderScreen() {
         </View>
       ) : (
         <ScrollView contentContainerClassName="px-6 py-6 gap-5">
-          <View className="h-2 rounded-full bg-white">
-            <View
-              className="h-2 rounded-full bg-brand"
-              style={{ width: `${((position + 1) / Math.max(total, 1)) * 100}%` }}
+          {!attempt.answered && (
+            <QuestionTimer
+              resetKey={attempt.attempt_id}
+              running={!submitting}
+              onExpire={() => submitAnswer(TIMED_OUT_INDEX)}
             />
-          </View>
+          )}
 
           <View
             className="rounded-3xl px-5 py-5"
