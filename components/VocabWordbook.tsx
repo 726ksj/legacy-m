@@ -34,16 +34,18 @@ const SIDE_PADDING = 16;
 // 표의 선 색. 칸 사이는 가는 선, 왼쪽 열과 오른쪽 열 사이는 굵은 선.
 const GRID = "#f0d3dd";
 
-// 고른(담을) 단어 칸의 바탕.
-const PICKED_BG = categoryColors.vocab.bg;
+// 고른 단어 칸의 바탕과 번호 색. 단어장 보기는 초록, 나만의 암기에서 뺄 때는 빨강.
+const ADD_COLORS = { bg: categoryColors.vocab.bg, fg: categoryColors.vocab.fg };
+const REMOVE_COLORS = { bg: "#fdecec", fg: "#d6455d" };
 
 // 단어장 보기: 번호 · 단어 · 뜻을 표처럼 늘어놓는다. 화면 너비와 확대 정도에 맞춰 열 수를 정하고
 // (휴대폰은 1열, 넓은 화면은 2열), 한 쪽(열 수 × 30개)씩 나눠 좌우로 넘겨 본다.
 // 쪽은 표를 좌우로 밀거나 위쪽 범위 옆의 ‹ › 로 넘긴다.
-// 아래 "나만의 암기에 저장"을 누르면 고르기 모드가 되어, 그때만 단어를 눌러 고를 수 있다
-// (그냥 보다가 잘못 눌러 고르는 일이 없게). 고른 뒤 [저장]으로 나만의 암기에 담는다.
-//
-// mine이 켜지면 나만의 암기: 이 단어장에서 저장한 단어만 같은 표로 보여 주고, 고르기는 없다.
+// 단어장 보기: 아래 "나만의 암기에 저장"을 누르면 고르기 모드가 되어, 그때만 단어를 눌러 고를 수 있다
+// (그냥 보다가 잘못 눌러 고르는 일이 없게). 이미 저장한 단어는 처음부터 골라진 상태이고,
+// 고른 단어가 [저장]으로 나만의 암기가 된다(풀고 저장하면 빠진다).
+// 나만의 암기(mine): 저장한 단어만 같은 표로 보여 주고, 아래 "단어 삭제하기"로 고르기 모드가 되어
+// 고른 단어를 [삭제]로 나만의 암기에서 지운다.
 export default function VocabWordbook({ setId, mine = false }: { setId: string; mine?: boolean }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -58,7 +60,8 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
   const pagerRef = useRef<ScrollView>(null);
   // 지금 쪽의 첫 단어 위치. 확대 정도가 바뀌어 한 쪽의 크기가 달라져도 이 단어가 든 쪽을 보여 준다.
   const anchor = useRef(0);
-  // 나만의 암기: 지금 고른 단어와 이미 저장된 단어(word id). 둘이 다르면 저장할 게 있다.
+  // 이번 고르기 모드에서 고른 단어(word id): 단어장 보기에서는 나만의 암기로 저장할 단어 전체
+  // (이미 저장한 단어로 시작), 나만의 암기에서는 뺄 단어. saved는 이미 저장된 단어.
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const profileId = useRef<string | null>(null);
@@ -80,7 +83,6 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
     profileId.current = session.user.id;
     const myIds = await fetchMyWordIds(setId);
     setSaved(myIds);
-    setPicked(new Set(myIds));
     // 나만의 암기는 저장한 단어만, 단어장 보기는 전체를 읽는다.
     if (mine && myIds.size === 0) {
       setWords([]);
@@ -142,12 +144,12 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
   const startSelecting = () => {
     setSaveError(null);
     setJustSaved(false);
-    setPicked(new Set(saved));
+    setPicked(mine ? new Set() : new Set(saved));
     setSelecting(true);
   };
   const cancelSelecting = () => {
     setSaveError(null);
-    setPicked(new Set(saved));
+    setPicked(new Set());
     setSelecting(false);
   };
   const togglePicked = (wordId: string) => {
@@ -160,20 +162,32 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
       return next;
     });
   };
-  const dirty =
-    picked.size !== saved.size || [...picked].some((id) => !saved.has(id));
+  // 단어장 보기는 저장된 것과 다르면, 나만의 암기는 뺄 단어를 골랐으면 처리할 게 있다.
+  const dirty = mine
+    ? picked.size > 0
+    : picked.size !== saved.size || [...picked].some((id) => !saved.has(id));
   const onSave = async () => {
     if (!profileId.current || saving || !dirty) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await saveMyWords(profileId.current, setId, picked, saved);
-      setSaved(new Set(picked));
+      // 저장한 단어의 새 목록: 단어장 보기는 고른 단어 전체, 나만의 암기는 저장한 단어에서 뺄 단어를 뺀 것.
+      const next = mine ? new Set([...saved].filter((id) => !picked.has(id))) : new Set(picked);
+      await saveMyWords(profileId.current, setId, next, saved);
+      setSaved(next);
+      if (mine) setWords((prev) => prev.filter((word) => !picked.has(word.id)));
+      setPicked(new Set());
       setSelecting(false);
-      setJustSaved(true);
-      setTimeout(() => setJustSaved(false), 1800);
+      if (!mine) {
+        setJustSaved(true);
+        setTimeout(() => setJustSaved(false), 1800);
+      }
     } catch {
-      setSaveError("저장하지 못했어요. 잠시 후 다시 해 주세요.");
+      setSaveError(
+        mine
+          ? "삭제하지 못했어요. 잠시 후 다시 해 주세요."
+          : "저장하지 못했어요. 잠시 후 다시 해 주세요.",
+      );
     } finally {
       setSaving(false);
     }
@@ -235,15 +249,21 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
             {Array.from({ length: columns }, (_, c) => {
               const i = c * rowCount + r;
               const word = pageWords[i];
-              // 고르기 모드에서는 지금 고른 단어, 평소에는 이미 저장한 단어를 칠해 보여 준다.
-              const isPicked = word && !mine ? (selecting ? picked : saved).has(word.id) : false;
+              // 단어장 보기는 평소에 저장한 단어를, 고르기 모드에서는 고른 단어를 칠해 보여 준다.
+              // 나만의 암기는 고르기 모드에서 뺄 단어만 칠한다.
+              const isPicked = word
+                ? mine
+                  ? picked.has(word.id)
+                  : (selecting ? picked : saved).has(word.id)
+                : false;
+              const pickColors = mine ? REMOVE_COLORS : ADD_COLORS;
               return (
                 <Pressable
                   key={c}
                   onPress={word && selecting ? () => togglePicked(word.id) : undefined}
                   disabled={!word || !selecting}
                   className="flex-1 flex-row"
-                  style={isPicked ? { backgroundColor: PICKED_BG } : undefined}
+                  style={isPicked ? { backgroundColor: pickColors.bg } : undefined}
                 >
                   <View className={`${CELL} items-center`} style={cellStyle("no", c)}>
                     {word && (
@@ -252,7 +272,7 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
                         className={isPicked ? "font-bold" : "text-ink-soft"}
                         style={{
                           fontSize: fontNo,
-                          color: isPicked ? categoryColors.vocab.fg : undefined,
+                          color: isPicked ? pickColors.fg : undefined,
                         }}
                       >
                         {pad(start + i + 1)}
@@ -372,8 +392,9 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
         </ScrollView>
       )}
 
-      {/* 아래: 평소에는 "나만의 암기에 저장"(누르면 고르기 모드), 고르기 모드에서는 [취소] [저장]. */}
-      {!mine && !loading && !error && total > 0 && (
+      {/* 아래: 평소에는 큰 버튼 하나(단어장 보기 "나만의 암기에 저장", 나만의 암기 "단어 삭제하기"),
+          누르면 고르기 모드가 되어 [취소] [저장/삭제 (고른 개수)]. */}
+      {!loading && !error && total > 0 && (
         <View className="px-4 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
           {saveError && (
             <Text className="mb-2 text-center text-sm font-semibold text-red-500">{saveError}</Text>
@@ -393,7 +414,7 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
                 disabled={!dirty || saving}
                 className="h-14 flex-[2] items-center justify-center rounded-2xl"
                 style={{
-                  backgroundColor: dirty ? colors.brand : "#ffffff",
+                  backgroundColor: dirty ? (mine ? REMOVE_COLORS.fg : colors.brand) : "#ffffff",
                   borderWidth: dirty ? 0 : 1,
                   borderColor: colors.line,
                 }}
@@ -405,11 +426,21 @@ export default function VocabWordbook({ setId, mine = false }: { setId: string; 
                     className="text-lg font-bold"
                     style={{ color: dirty ? "#ffffff" : colors.inkMuted }}
                   >
-                    {`저장${picked.size > 0 ? ` (${picked.size})` : ""}`}
+                    {`${mine ? "삭제" : "저장"}${picked.size > 0 ? ` (${picked.size})` : ""}`}
                   </Text>
                 )}
               </Pressable>
             </View>
+          ) : mine ? (
+            <Pressable
+              onPress={startSelecting}
+              className="h-14 items-center justify-center rounded-2xl bg-white"
+              style={{ borderWidth: 1, borderColor: REMOVE_COLORS.fg }}
+            >
+              <Text className="text-lg font-bold" style={{ color: REMOVE_COLORS.fg }}>
+                단어 삭제하기
+              </Text>
+            </Pressable>
           ) : (
             <Pressable
               onPress={startSelecting}
