@@ -9,6 +9,7 @@ import ChoiceButton from "./ChoiceButton";
 import QuestionTimer, { TIMED_OUT_INDEX } from "./QuestionTimer";
 import ScreenHeader from "./ScreenHeader";
 import { supabase } from "../lib/supabase";
+import { fetchMyWordIds } from "../lib/myWords";
 import { brandGradient, colors } from "../lib/theme";
 import {
   buildPracticeQuestions,
@@ -63,10 +64,13 @@ function PracticeResult({
   );
 }
 
-// 암기 연습: 단어(VOCA) 테스트와 같은 4지선다(단어 → 뜻)를 단어장에서 무작위로 최대 30문제 풀고
-// 점수를 본다. 연습이므로 아무것도 저장하지 않고, 중간에 나가도 괜찮다.
+// 암기 연습: 단어(VOCA) 테스트와 같은 4지선다(단어 → 뜻)를 "나만의 암기"에 저장한 단어에서
+// 무작위로 최대 30문제 풀고 점수를 본다(오답 보기는 단어장 전체에서). 연습이므로 아무것도
+// 저장하지 않고, 중간에 나가도 괜찮다.
 export default function VocabPractice({ setId }: { setId: string }) {
-  const [words, setWords] = useState<PracticeWord[]>([]);
+  // 문제로 나오는 저장 단어와, 오답 보기를 가져오는 단어장 전체.
+  const [targets, setTargets] = useState<PracticeWord[]>([]);
+  const [pool, setPool] = useState<PracticeWord[]>([]);
   const [questions, setQuestions] = useState<AttemptQuestion[]>([]);
   const [index, setIndex] = useState(0);
   // 보기를 눌러 둔(아직 확정하지 않은) 번호. 확인을 눌러야 답이 확정된다.
@@ -75,8 +79,8 @@ export default function VocabPractice({ setId }: { setId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const start = useCallback((source: PracticeWord[]) => {
-    setQuestions(buildPracticeQuestions(source));
+  const start = useCallback((source: PracticeWord[], all: PracticeWord[]) => {
+    setQuestions(buildPracticeQuestions(source, all));
     setIndex(0);
     setPendingIndex(null);
     setFinished(false);
@@ -101,12 +105,23 @@ export default function VocabPractice({ setId }: { setId: string }) {
       return;
     }
     const loaded = data ?? [];
-    setWords(loaded);
+    const saved = await fetchMyWordIds(setId).catch(() => null);
+    if (saved === null) {
+      setError("나만의 암기 단어를 불러오지 못했어요.");
+      return;
+    }
+    const mine = loaded.filter((word) => saved.has(word.id));
+    setPool(loaded);
+    setTargets(mine);
+    if (mine.length === 0) {
+      setError("나만의 암기에 저장한 단어가 없어요.\n단어장 보기에서 단어를 저장해 보세요.");
+      return;
+    }
     if (!canPractice(loaded)) {
       setError("뜻이 서로 다른 단어가 4개 이상 있어야 연습할 수 있어요.");
       return;
     }
-    start(loaded);
+    start(mine, loaded);
   }, [setId, start]);
 
   useEffect(() => {
@@ -162,11 +177,11 @@ export default function VocabPractice({ setId }: { setId: string }) {
       ) : error || !question ? (
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-center text-base font-semibold text-ink-soft">
-            {error ?? "등록된 단어가 없어요."}
+            {error ?? "나만의 암기에 저장한 단어가 없어요."}
           </Text>
         </View>
       ) : finished ? (
-        <PracticeResult questions={questions} onRetry={() => start(words)} />
+        <PracticeResult questions={questions} onRetry={() => start(targets, pool)} />
       ) : (
         <View className="flex-1">
           <ScrollView className="flex-1" contentContainerClassName="px-6 py-6 gap-6">

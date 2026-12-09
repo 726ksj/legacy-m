@@ -2,6 +2,7 @@ import type { AttemptQuestion } from "./test";
 
 // 암기 연습: 단어(VOCA) 테스트와 같은 4지선다 자체 시험. 점수는 매기지만 저장하지 않고
 // 성적에도 반영하지 않으므로, 문제와 보기는 앱에서 바로 만들고 채점한다.
+// 문제는 "나만의 암기"에 저장한 단어에서만 내고, 오답 보기는 그 단어장 전체 단어의 뜻에서 가져온다.
 
 export interface PracticeWord {
   id: string;
@@ -11,14 +12,14 @@ export interface PracticeWord {
   example_meaning: string | null;
 }
 
-// 단어 테스트처럼 단어장에서 무작위로 이 개수까지 낸다.
+// 저장한 단어 중 무작위로 이 개수까지 낸다.
 export const PRACTICE_MAX_QUESTIONS = 30;
 
 const meaningKey = (meaning: string) => meaning.trim().toLowerCase();
 
-// 뜻이 서로 다른 단어가 4개 이상이어야 보기를 만들 수 있다(단어 테스트와 같은 조건).
-export function canPractice(words: PracticeWord[]): boolean {
-  return new Set(words.map((word) => meaningKey(word.meaning))).size >= 4;
+// 단어장 전체에 뜻이 서로 다른 단어가 4개 이상이어야 보기를 만들 수 있다(단어 테스트와 같은 조건).
+export function canPractice(pool: PracticeWord[]): boolean {
+  return new Set(pool.map((word) => meaningKey(word.meaning))).size >= 4;
 }
 
 function shuffle<T>(items: readonly T[]): T[] {
@@ -30,15 +31,19 @@ function shuffle<T>(items: readonly T[]): T[] {
   return copy;
 }
 
-// 무작위로 고른 단어마다 문제 하나: 정답 뜻 + 단어장의 다른 단어에서 가져온 서로 다른 오답 뜻 3개를 섞는다.
-export function buildPracticeQuestions(words: PracticeWord[]): AttemptQuestion[] {
-  return shuffle(words)
+// 무작위로 고른 저장 단어(targets)마다 문제 하나: 정답 뜻 + 단어장 전체(pool)의 다른 단어에서
+// 가져온 서로 다른 오답 뜻 3개를 섞는다.
+export function buildPracticeQuestions(
+  targets: PracticeWord[],
+  pool: PracticeWord[],
+): AttemptQuestion[] {
+  return shuffle(targets)
     .slice(0, PRACTICE_MAX_QUESTIONS)
     .map((word, i) => {
       const correct = word.meaning.trim();
       const seen = new Set([meaningKey(correct)]);
       const wrong: string[] = [];
-      for (const other of shuffle(words)) {
+      for (const other of shuffle(pool)) {
         const key = meaningKey(other.meaning);
         if (seen.has(key)) continue;
         seen.add(key);
