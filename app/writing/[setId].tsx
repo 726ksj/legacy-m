@@ -284,14 +284,17 @@ export default function WritingStudyScreen() {
             </View>
           )}
 
+          {/* 제출한 뒤(결과 화면)에도 그 자리에 멈춘 채 남아 있다(화면이 위아래로 움직이지 않게). 다음 문장에서 다시 시작. */}
+          {(mode === "arrange" || mode === "result") && attempt && (
+            <QuestionTimer
+              resetKey={attempt.attempt_id}
+              running={mode === "arrange" && !busy}
+              onExpire={() => submit([])}
+            />
+          )}
+
           {mode === "arrange" && attempt && (
             <>
-              <QuestionTimer
-                resetKey={attempt.attempt_id}
-                running={!busy}
-                onExpire={() => submit([])}
-              />
-
               <View className="rounded-3xl border border-line bg-white px-6 py-6 shadow-sm shadow-brand/20">
                 <View className="flex-row items-center justify-between">
                   <View className="self-start rounded-full bg-cream px-3 py-1">

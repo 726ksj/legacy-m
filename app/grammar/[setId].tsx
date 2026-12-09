@@ -217,7 +217,8 @@ export default function GrammarScreen() {
 
   // 10초 카운트다운. 기기 시각으로 남은 시간을 다시 재므로 앱이 잠깐 멈췄다 돌아와도 맞다.
   useEffect(() => {
-    if (deadline === null) return;
+    // 답한 뒤에는 멈춘다(남은 시간은 답한 순간 그대로 남는다).
+    if (deadline === null || attempt?.answered) return;
     const tick = () => {
       const left = deadline - Date.now();
       setRemainingMs(Math.max(0, left));
@@ -226,7 +227,7 @@ export default function GrammarScreen() {
     tick();
     const timer = setInterval(tick, 10);
     return () => clearInterval(timer);
-  }, [deadline, submit]);
+  }, [deadline, submit, attempt?.answered]);
 
   const onNext = async () => {
     if (!progress) return;
@@ -290,27 +291,26 @@ export default function GrammarScreen() {
         </View>
       ) : (
         <ScrollView contentContainerClassName="px-6 py-6 gap-5">
-          {!attempt.answered && (
-            <View className="gap-2">
-              <View className="flex-row items-center justify-between">
-                <Text className="text-base font-bold text-ink-soft">
-                  빈칸에 알맞은 표현을 고르세요
-                </Text>
-                <Text
-                  className={`text-xl font-extrabold ${urgent ? "text-red-500" : "text-berry"}`}
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {(remainingMs / 1000).toFixed(2)}초
-                </Text>
-              </View>
-              <View className="h-2.5 overflow-hidden rounded-full bg-white">
-                <View
-                  className={`h-2.5 rounded-full ${urgent ? "bg-red-400" : "bg-berry"}`}
-                  style={{ width: `${(remainingMs / limitMs) * 100}%` }}
-                />
-              </View>
+          {/* 답한 뒤에도 그 자리에 멈춘 채 남아 있다(화면이 위아래로 움직이지 않게). 다음 문제에서 다시 시작. */}
+          <View className="gap-2">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-base font-bold text-ink-soft">
+                빈칸에 알맞은 표현을 고르세요
+              </Text>
+              <Text
+                className={`text-xl font-extrabold ${urgent ? "text-red-500" : "text-berry"}`}
+                style={{ fontVariant: ["tabular-nums"] }}
+              >
+                {(remainingMs / 1000).toFixed(2)}초
+              </Text>
             </View>
-          )}
+            <View className="h-2.5 overflow-hidden rounded-full bg-white">
+              <View
+                className={`h-2.5 rounded-full ${urgent ? "bg-red-400" : "bg-berry"}`}
+                style={{ width: `${(remainingMs / limitMs) * 100}%` }}
+              />
+            </View>
+          </View>
 
           <View
             className="rounded-3xl px-5 py-6"

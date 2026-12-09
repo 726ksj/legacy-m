@@ -236,13 +236,12 @@ export default function SentenceScreen() {
         </View>
       ) : (
         <ScrollView contentContainerClassName="px-6 py-6 gap-5">
-          {!attempt.answered && (
-            <QuestionTimer
-              resetKey={attempt.attempt_id}
-              running={!submitting}
-              onExpire={() => submitAnswer([])}
-            />
-          )}
+          {/* 답한 뒤에도 그 자리에 멈춘 채 남아 있다(화면이 위아래로 움직이지 않게). 다음 문제에서 다시 시작. */}
+          <QuestionTimer
+            resetKey={attempt.attempt_id}
+            running={!attempt.answered && !submitting}
+            onExpire={() => submitAnswer([])}
+          />
 
           <View
             className="rounded-3xl px-5 py-5"
