@@ -9,10 +9,12 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "./AppText";
 import { supabase } from "../lib/supabase";
-import { colors } from "../lib/theme";
+import { categoryColors, colors } from "../lib/theme";
+import { fetchMyWordIds, saveMyWords } from "../lib/myWords";
 
 interface WordbookWord {
   id: string;
@@ -32,11 +34,19 @@ const SIDE_PADDING = 16;
 // 표의 선 색. 칸 사이는 가는 선, 왼쪽 열과 오른쪽 열 사이는 굵은 선.
 const GRID = "#f0d3dd";
 
+// 고른(담을) 단어 칸의 바탕.
+const PICKED_BG = categoryColors.vocab.bg;
+
 // 단어장 보기: 번호 · 단어 · 뜻을 표처럼 늘어놓는다. 화면 너비와 확대 정도에 맞춰 열 수를 정하고
 // (휴대폰은 1열, 넓은 화면은 2열), 한 쪽(열 수 × 30개)씩 나눠 좌우로 넘겨 본다.
 // 쪽은 표를 좌우로 밀거나 위쪽 범위 옆의 ‹ › 로 넘긴다.
-export default function VocabWordbook({ setId }: { setId: string }) {
+// 아래 "나만의 암기에 저장"을 누르면 고르기 모드가 되어, 그때만 단어를 눌러 고를 수 있다
+// (그냥 보다가 잘못 눌러 고르는 일이 없게). 고른 뒤 [저장]으로 나만의 암기에 담는다.
+//
+// mine이 켜지면 나만의 암기: 이 단어장에서 저장한 단어만 같은 표로 보여 주고, 고르기는 없다.
+export default function VocabWordbook({ setId, mine = false }: { setId: string; mine?: boolean }) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [words, setWords] = useState<WordbookWord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +58,15 @@ export default function VocabWordbook({ setId }: { setId: string }) {
   const pagerRef = useRef<ScrollView>(null);
   // 지금 쪽의 첫 단어 위치. 확대 정도가 바뀌어 한 쪽의 크기가 달라져도 이 단어가 든 쪽을 보여 준다.
   const anchor = useRef(0);
+  // 나만의 암기: 지금 고른 단어와 이미 저장된 단어(word id). 둘이 다르면 저장할 게 있다.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const profileId = useRef<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  // 고르기 모드: 켜져 있을 때만 단어를 눌러 고를 수 있다.
+  const [selecting, setSelecting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -58,10 +77,21 @@ export default function VocabWordbook({ setId }: { setId: string }) {
       router.replace("/login");
       return;
     }
-    const { data, error: wordsError } = await supabase
+    profileId.current = session.user.id;
+    const myIds = await fetchMyWordIds(setId);
+    setSaved(myIds);
+    setPicked(new Set(myIds));
+    // 나만의 암기는 저장한 단어만, 단어장 보기는 전체를 읽는다.
+    if (mine && myIds.size === 0) {
+      setWords([]);
+      return;
+    }
+    let query = supabase
       .from("vocab_words")
       .select("id, word, meaning")
-      .eq("vocab_set_id", setId)
+      .eq("vocab_set_id", setId);
+    if (mine) query = query.in("id", [...myIds]);
+    const { data, error: wordsError } = await query
       .order("sort_order", { ascending: true })
       .returns<WordbookWord[]>();
     if (wordsError) {
@@ -69,7 +99,7 @@ export default function VocabWordbook({ setId }: { setId: string }) {
       return;
     }
     setWords(data ?? []);
-  }, [setId]);
+  }, [setId, mine]);
 
   useEffect(() => {
     load().finally(() => setLoading(false));
@@ -109,6 +139,46 @@ export default function VocabWordbook({ setId }: { setId: string }) {
     setPageIndex(next);
     anchor.current = next * pageSize;
   };
+  const startSelecting = () => {
+    setSaveError(null);
+    setJustSaved(false);
+    setPicked(new Set(saved));
+    setSelecting(true);
+  };
+  const cancelSelecting = () => {
+    setSaveError(null);
+    setPicked(new Set(saved));
+    setSelecting(false);
+  };
+  const togglePicked = (wordId: string) => {
+    if (!selecting) return;
+    setSaveError(null);
+    setJustSaved(false);
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(wordId)) next.add(wordId);
+      return next;
+    });
+  };
+  const dirty =
+    picked.size !== saved.size || [...picked].some((id) => !saved.has(id));
+  const onSave = async () => {
+    if (!profileId.current || saving || !dirty) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await saveMyWords(profileId.current, setId, picked, saved);
+      setSaved(new Set(picked));
+      setSelecting(false);
+      setJustSaved(true);
+      setTimeout(() => setJustSaved(false), 1800);
+    } catch {
+      setSaveError("저장하지 못했어요. 잠시 후 다시 해 주세요.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const goToPage = (next: number) => {
     showPage(next);
     pagerRef.current?.scrollTo({ x: next * pagerWidth, animated: true });
@@ -165,11 +235,26 @@ export default function VocabWordbook({ setId }: { setId: string }) {
             {Array.from({ length: columns }, (_, c) => {
               const i = c * rowCount + r;
               const word = pageWords[i];
+              // 고르기 모드에서는 지금 고른 단어, 평소에는 이미 저장한 단어를 칠해 보여 준다.
+              const isPicked = word && !mine ? (selecting ? picked : saved).has(word.id) : false;
               return (
-                <View key={c} className="flex-1 flex-row">
+                <Pressable
+                  key={c}
+                  onPress={word && selecting ? () => togglePicked(word.id) : undefined}
+                  disabled={!word || !selecting}
+                  className="flex-1 flex-row"
+                  style={isPicked ? { backgroundColor: PICKED_BG } : undefined}
+                >
                   <View className={`${CELL} items-center`} style={cellStyle("no", c)}>
                     {word && (
-                      <Text {...oneLine} className="text-ink-soft" style={{ fontSize: fontNo }}>
+                      <Text
+                        {...oneLine}
+                        className={isPicked ? "font-bold" : "text-ink-soft"}
+                        style={{
+                          fontSize: fontNo,
+                          color: isPicked ? categoryColors.vocab.fg : undefined,
+                        }}
+                      >
                         {pad(start + i + 1)}
                       </Text>
                     )}
@@ -188,7 +273,7 @@ export default function VocabWordbook({ setId }: { setId: string }) {
                       </Text>
                     )}
                   </View>
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -256,7 +341,7 @@ export default function VocabWordbook({ setId }: { setId: string }) {
       ) : error || total === 0 ? (
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-center text-base font-semibold text-ink-soft">
-            {error ?? "등록된 단어가 없어요."}
+            {error ?? (mine ? "저장한 단어가 없어요." : "등록된 단어가 없어요.")}
           </Text>
         </View>
       ) : (
@@ -285,6 +370,58 @@ export default function VocabWordbook({ setId }: { setId: string }) {
               </View>
             ))}
         </ScrollView>
+      )}
+
+      {/* 아래: 평소에는 "나만의 암기에 저장"(누르면 고르기 모드), 고르기 모드에서는 [취소] [저장]. */}
+      {!mine && !loading && !error && total > 0 && (
+        <View className="px-4 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
+          {saveError && (
+            <Text className="mb-2 text-center text-sm font-semibold text-red-500">{saveError}</Text>
+          )}
+          {selecting ? (
+            <View className="flex-row gap-3">
+              <Pressable
+                onPress={cancelSelecting}
+                disabled={saving}
+                className="h-14 flex-1 items-center justify-center rounded-2xl bg-white"
+                style={{ borderWidth: 1, borderColor: colors.line }}
+              >
+                <Text className="text-lg font-bold text-ink-soft">취소</Text>
+              </Pressable>
+              <Pressable
+                onPress={onSave}
+                disabled={!dirty || saving}
+                className="h-14 flex-[2] items-center justify-center rounded-2xl"
+                style={{
+                  backgroundColor: dirty ? colors.brand : "#ffffff",
+                  borderWidth: dirty ? 0 : 1,
+                  borderColor: colors.line,
+                }}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text
+                    className="text-lg font-bold"
+                    style={{ color: dirty ? "#ffffff" : colors.inkMuted }}
+                  >
+                    {`저장${picked.size > 0 ? ` (${picked.size})` : ""}`}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPress={startSelecting}
+              className="h-14 items-center justify-center rounded-2xl"
+              style={{ backgroundColor: justSaved ? categoryColors.vocab.fg : colors.brand }}
+            >
+              <Text className="text-lg font-bold text-white">
+                {justSaved ? "저장했어요" : "나만의 암기에 저장"}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       )}
     </View>
   );
