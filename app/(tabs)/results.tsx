@@ -445,16 +445,22 @@ export default function ResultsScreen() {
                         color={CURRENT_COLOR}
                         onChange={setWeekSel}
                       />
-                      {compare && compareWeek !== null && (
+                      {/* "한 주만"에서도 비교 줄 자리를 비워 두어(안 보이게) 그래프 위치가 그대로이다. */}
+                      <View
+                        style={{ opacity: compare && compareWeek !== null ? 1 : 0 }}
+                        pointerEvents={compare && compareWeek !== null ? "auto" : "none"}
+                        accessibilityElementsHidden={!compare}
+                        importantForAccessibility={compare ? "auto" : "no-hide-descendants"}
+                      >
                         <WeekPicker
                           label="비교"
                           weeks={weeks}
-                          value={compareWeek}
+                          value={compareWeek ?? week}
                           disabledWeek={week}
                           color={PREVIOUS_COLOR}
                           onChange={setCompareSel}
                         />
-                      )}
+                      </View>
                     </View>
                     <View className="flex-1 justify-center pt-4">
                       {/* 카드 안쪽 여백만큼 옆으로 넓혀 그래프를 더 크게 그린다. */}
