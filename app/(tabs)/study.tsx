@@ -83,7 +83,7 @@ export default function StudyScreen() {
 
         {/* 학습 결과의 주차 칩 줄과 같은 높이(h-10)로 맞춰 아래 카드 위치가 같다. */}
         <View className="mt-6 h-10 justify-center">
-          <Text className="text-base text-ink-soft">학습할 유형을 선택하세요.</Text>
+          <Text className="text-lg text-ink-soft">학습할 유형을 선택하세요.</Text>
         </View>
 
         {/* 네 유형을 세로로 놓고, 남는 화면 높이를 똑같이 나눈다. */}
