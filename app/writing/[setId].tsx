@@ -17,7 +17,7 @@ import {
   type WritingSentence,
   type WritingSubmitResult,
 } from "../../lib/writing";
-import { forfeitRound, roundTitle } from "../../lib/test";
+import { forfeitRound, isReviewRound, roundTitle } from "../../lib/test";
 import { useTestExitGuard } from "../../lib/useTestExitGuard";
 import QuestionTimer, { QUESTION_SECONDS } from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
@@ -285,7 +285,7 @@ export default function WritingStudyScreen() {
           )}
 
           {/* 제출한 뒤(결과 화면)에도 그 자리에 멈춘 채 남아 있다(화면이 위아래로 움직이지 않게). 다음 문장에서 다시 시작. */}
-          {(mode === "arrange" || mode === "result") && attempt && (
+          {(mode === "arrange" || mode === "result") && attempt && !(progress && isReviewRound(progress.round_no)) && (
             <QuestionTimer
               resetKey={attempt.attempt_id}
               seconds={QUESTION_SECONDS.writing}

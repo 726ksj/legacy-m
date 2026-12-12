@@ -200,17 +200,6 @@ function ReviewCard({
           <Text className="text-xs font-bold text-ink-soft">점수 미반영</Text>
         </View>
       </View>
-      <Text className="mt-2 text-sm text-ink-soft">
-        {"시험을 모두 마쳤어요.\n랜덤 출제 · 점수에는 반영 안 돼요"}
-      </Text>
-      <Text className="mt-1 text-sm font-semibold text-red-500">
-        {"복습 중 앱을 1분 넘게 나가면\n푼 데까지 그대로 끝나요"}
-      </Text>
-      {review.count > 0 && review.last_score !== null && (
-        <Text className="mt-1 text-sm font-semibold text-ink-soft">
-          최근 복습 {Math.round(review.last_score)}점 · 지금까지 {review.count}회
-        </Text>
-      )}
       <Pressable
         onPress={onStart}
         disabled={starting}

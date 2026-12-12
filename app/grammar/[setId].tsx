@@ -13,7 +13,7 @@ import {
   type GrammarProgress,
 } from "../../lib/grammar";
 import ScreenHeader from "../../components/ScreenHeader";
-import { forfeitRound, roundTitle } from "../../lib/test";
+import { forfeitRound, isReviewRound, roundTitle } from "../../lib/test";
 import { useTestExitGuard } from "../../lib/useTestExitGuard";
 import { Text } from "../../components/AppText";
 
@@ -157,7 +157,8 @@ export default function GrammarScreen() {
     setPosition(index);
     const opened = await startGrammarAttempt(loaded.questions[index].question_id, loaded.round_no);
     setAttempt(opened);
-    if (!opened.answered) {
+    // 복습 회차에는 제한 시간이 없다.
+    if (!opened.answered && !isReviewRound(loaded.round_no)) {
       // 서버 기준 경과 시간으로 남은 시간을 정한다(풀던 문제를 다시 열어도 시간이 이어진다).
       const left = Math.max(0, opened.time_limit_seconds - (opened.elapsed_seconds ?? 0));
       setDeadline(Date.now() + left * 1000);
@@ -253,6 +254,7 @@ export default function GrammarScreen() {
     progress !== null && !progress.questions.some((q, i) => i > position && !q.answered);
   const limitMs = (attempt?.time_limit_seconds ?? 10) * 1000;
   const urgent = remainingMs <= 3000;
+  const reviewRound = progress !== null && isReviewRound(progress.round_no);
 
   // 시험 중에는 뒤로가기를 막고, 앱을 나가면 그 상태 그대로 제출한다.
   const examActive = progress !== null && !showSummary && !progress.completed;
@@ -297,19 +299,23 @@ export default function GrammarScreen() {
               <Text className="text-base font-bold text-ink-soft">
                 빈칸에 알맞은 표현을 고르세요
               </Text>
-              <Text
-                className={`text-xl font-extrabold ${urgent ? "text-red-500" : "text-berry"}`}
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {(remainingMs / 1000).toFixed(2)}초
-              </Text>
+              {!reviewRound && (
+                <Text
+                  className={`text-xl font-extrabold ${urgent ? "text-red-500" : "text-berry"}`}
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {(remainingMs / 1000).toFixed(2)}초
+                </Text>
+              )}
             </View>
-            <View className="h-2.5 overflow-hidden rounded-full bg-white">
-              <View
-                className={`h-2.5 rounded-full ${urgent ? "bg-red-400" : "bg-berry"}`}
-                style={{ width: `${(remainingMs / limitMs) * 100}%` }}
-              />
-            </View>
+            {!reviewRound && (
+              <View className="h-2.5 overflow-hidden rounded-full bg-white">
+                <View
+                  className={`h-2.5 rounded-full ${urgent ? "bg-red-400" : "bg-berry"}`}
+                  style={{ width: `${(remainingMs / limitMs) * 100}%` }}
+                />
+              </View>
+            )}
           </View>
 
           <View

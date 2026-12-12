@@ -84,6 +84,9 @@ export const ROUND_TITLE: Record<number, string> = {
 // 회차 이름. 6 이상은 복습(점수에 반영되지 않는 다시 풀기)이다.
 export const roundTitle = (roundNo: number) => ROUND_TITLE[roundNo] ?? "복습";
 
+// 복습 회차(6 이상)에는 문제당 제한 시간이 없다.
+export const isReviewRound = (roundNo: number) => roundNo >= 6;
+
 // 다음 시험을 시작하는 버튼 문구.
 export function startLabel(roundNo: number): string {
   return `${roundTitle(roundNo)} 시작`;

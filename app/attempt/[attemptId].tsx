@@ -17,6 +17,7 @@ import {
   friendlyTestError,
   getAttempt,
   getTestStatus,
+  isReviewRound,
   roundTitle,
   startAttempt,
   startLabel,
@@ -234,11 +235,13 @@ export default function AttemptScreen() {
           <View className="flex-1">
           <ScrollView className="flex-1" contentContainerClassName="px-6 py-6 gap-6">
             {/* 답한 뒤에도 그 자리에 멈춘 채 남아 있다(화면이 위아래로 움직이지 않게). 다음 문제에서 다시 시작. */}
-            <QuestionTimer
-              resetKey={question.position}
-              running={!answered && !submitting}
-              onExpire={() => submitAnswer(TIMED_OUT_INDEX)}
-            />
+            {!isReviewRound(attempt.round_no) && (
+              <QuestionTimer
+                resetKey={question.position}
+                running={!answered && !submitting}
+                onExpire={() => submitAnswer(TIMED_OUT_INDEX)}
+              />
+            )}
 
             <View className="items-center rounded-3xl border border-line bg-white px-4 py-10 shadow-sm shadow-brand/20">
               <View className="rounded-full bg-cream px-3 py-1">
