@@ -1,7 +1,7 @@
 import type { CourseResults } from "./results";
 import type { TestKind } from "./weekly";
 
-// 성적 흐름 그래프의 한 주차 점. score는 그 주차에 끝낸 같은 유형 시험들의 종합 점수 평균(반올림),
+// 성적 흐름 그래프의 한 주차 점. score는 그 주차에 끝낸 같은 유형 시험들의 점수 중 가장 높은 점수,
 // 끝낸 시험이 없으면 null(그래프에서 선이 끊긴다).
 export interface TrendPoint {
   week: number;
@@ -20,10 +20,7 @@ export function trendOf(course: CourseResults, kind: TestKind): TrendPoint[] {
     const scored = tests.filter((t) => t.score !== null);
     return {
       week,
-      score:
-        scored.length === 0
-          ? null
-          : Math.round(scored.reduce((sum, t) => sum + (t.score ?? 0), 0) / scored.length),
+      score: scored.length === 0 ? null : Math.max(...scored.map((t) => t.score ?? 0)),
       count: scored.length,
       late: scored.some((t) => t.timings.length > 0),
     };

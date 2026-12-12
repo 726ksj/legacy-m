@@ -219,7 +219,7 @@ function ScoreBox({
   compareWeek: number | null;
   current: number | null;
   previous: number | null;
-  // 기준 주차 이 유형 시험들의 1차·2차 시험 점수(여러 개면 평균).
+  // 기준 주차 이 유형 시험들의 1차·2차 시험 점수(여러 개면 가장 높은 점수).
   first: number | null;
   final: number | null;
   onPress: () => void;
@@ -312,7 +312,7 @@ export default function ResultsScreen() {
   );
 
   // 고를 수 있는 주차는 1주차부터 이번 주차까지. 기준 주차(진한 선)와 비교 주차(점선)의 유형별 점수는
-  // 그 주차에 끝낸 같은 유형 시험들의 종합 점수 평균이다.
+  // 그 주차에 끝낸 같은 유형 시험들의 점수 중 가장 높은 점수다.
   const maxWeek = course ? defaultWeek(course) : 1;
   const weeks = useMemo(() => Array.from({ length: maxWeek }, (_, i) => i + 1), [maxWeek]);
   const week = weekSel !== null && weekSel >= 1 && weekSel <= maxWeek ? weekSel : maxWeek;
@@ -333,18 +333,16 @@ export default function ResultsScreen() {
       const tests = course.tests.filter(
         (t) => t.kind === kind && t.week === week && t.score !== null,
       );
-      const average = (values: (number | null)[]) => {
+      const best = (values: (number | null)[]) => {
         const nums = values.filter((v): v is number => v !== null);
-        return nums.length === 0
-          ? null
-          : Math.round(nums.reduce((sum, v) => sum + v, 0) / nums.length);
+        return nums.length === 0 ? null : Math.round(Math.max(...nums));
       };
       return {
         kind,
         current: trend[week - 1]?.score ?? null,
         previous: compareWeek !== null ? (trend[compareWeek - 1]?.score ?? null) : null,
-        first: average(tests.map((t) => t.firstScore)),
-        final: average(tests.map((t) => t.finalScore)),
+        first: best(tests.map((t) => t.firstScore)),
+        final: best(tests.map((t) => t.finalScore)),
       };
     });
   }, [course, week, compareWeek]);
