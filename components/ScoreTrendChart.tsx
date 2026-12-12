@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import { Pressable, ScrollView, View } from "react-native";
+import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
 import { Text } from "./AppText";
 import type { TrendPoint } from "../lib/trend";
 
@@ -84,6 +84,7 @@ export default function ScoreTrendChart({
         showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
       >
+        <View style={{ width: contentW, height: SVG_H }}>
         <Svg width={contentW} height={SVG_H}>
           {Y_TICKS.map((v) => (
             <Line
@@ -177,18 +178,18 @@ export default function ScoreTrendChart({
               >
                 {`${p.week}주`}
               </SvgText>
-              {/* 주차 칸 전체가 눌리는 영역이다. */}
-              <Rect
-                x={slot * i}
-                y={0}
-                width={slot}
-                height={SVG_H}
-                fill="transparent"
-                onPress={() => onSelect(p.week)}
-              />
             </G>
           ))}
         </Svg>
+        {/* 주차 칸 전체가 눌리는 영역이다. SVG 도형에 onPress를 달면 웹에서 경고가 떠서 그래프 위에 겹쳐 둔다. */}
+        {points.map((p, i) => (
+          <Pressable
+            key={p.week}
+            onPress={() => onSelect(p.week)}
+            style={{ position: "absolute", left: slot * i, top: 0, width: slot, height: SVG_H }}
+          />
+        ))}
+        </View>
       </ScrollView>
     </View>
   );

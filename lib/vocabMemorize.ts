@@ -15,7 +15,7 @@ export const VOCAB_MEMORIZE_MODES = [
   {
     key: "mine",
     title: "나만의 암기",
-    description: "별표한 단어만 모아 외워요",
+    description: "저장한 단어만 모아 외워요",
     icon: "star",
     bg: "#fff4d9",
     fg: "#b7791f",
