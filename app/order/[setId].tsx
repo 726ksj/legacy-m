@@ -14,7 +14,7 @@ import {
 } from "../../lib/order";
 import AnswerActions from "../../components/AnswerActions";
 import ChoiceButton from "../../components/ChoiceButton";
-import QuestionTimer, { TIMED_OUT_INDEX } from "../../components/QuestionTimer";
+import QuestionTimer, { QUESTION_SECONDS, TIMED_OUT_INDEX } from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
 import { forfeitRound, roundTitle } from "../../lib/test";
 import { useTestExitGuard } from "../../lib/useTestExitGuard";
@@ -231,6 +231,7 @@ export default function OrderScreen() {
           {/* 답한 뒤에도 그 자리에 멈춘 채 남아 있다(화면이 위아래로 움직이지 않게). 다음 문제에서 다시 시작. */}
           <QuestionTimer
             resetKey={attempt.attempt_id}
+            seconds={QUESTION_SECONDS.order}
             running={!attempt.answered && !submitting}
             onExpire={() => submitAnswer(TIMED_OUT_INDEX)}
           />

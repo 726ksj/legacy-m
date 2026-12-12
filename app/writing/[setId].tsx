@@ -19,7 +19,7 @@ import {
 } from "../../lib/writing";
 import { forfeitRound, roundTitle } from "../../lib/test";
 import { useTestExitGuard } from "../../lib/useTestExitGuard";
-import QuestionTimer from "../../components/QuestionTimer";
+import QuestionTimer, { QUESTION_SECONDS } from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
 
 type Mode = "arrange" | "result" | "summary";
@@ -288,6 +288,7 @@ export default function WritingStudyScreen() {
           {(mode === "arrange" || mode === "result") && attempt && (
             <QuestionTimer
               resetKey={attempt.attempt_id}
+              seconds={QUESTION_SECONDS.writing}
               running={mode === "arrange" && !busy}
               onExpire={() => submit([])}
             />
