@@ -52,6 +52,16 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 
 export const listWrongNotes = () => rpc<WrongNote[]>("list_wrong_notes");
 
+// 오답노트의 단어마다 내가 가장 최근에 고른 오답과 정답. 시간 초과면 selected_choice가 null이다.
+export interface WrongNoteAnswer {
+  word_id: string;
+  selected_choice: string | null;
+  correct_choice: string | null;
+  timed_out: boolean;
+}
+
+export const listWrongNoteAnswers = () => rpc<WrongNoteAnswer[]>("list_wrong_note_answers");
+
 export const startReviewSession = (week: number | null) =>
   rpc<string>("start_wrong_note_session", { p_week: week });
 
