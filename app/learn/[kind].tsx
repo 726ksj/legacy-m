@@ -39,7 +39,7 @@ interface Entry {
 }
 
 // 학습 유형 화면: 요약 카드 아래에 주차별로 [암기 + 시험] 세트를 나열한다.
-// 암기 화면은 지금 단어(VOCA)에만 있고, 나머지 유형은 시험만 있다.
+// [암기]는 모든 유형에서 암기 메뉴(보기 · 나만의 암기 · 암기 연습)로 간다.
 export default function LearnKindScreen() {
   const { kind: kindParam } = useLocalSearchParams<{ kind: string }>();
   const kind = isTestKind(kindParam) ? kindParam : null;

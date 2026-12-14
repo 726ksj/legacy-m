@@ -3,26 +3,40 @@ import { Text } from "../../../components/AppText";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import ScreenHeader from "../../../components/ScreenHeader";
-import TextMemorize from "../../../components/TextMemorize";
 import { isTestKind } from "../../../lib/study";
-import { VOCAB_MEMORIZE_MODES } from "../../../lib/vocabMemorize";
+import { memorizeModes } from "../../../lib/memorizeModes";
+import type { TestKind } from "../../../lib/weekly";
 
-// 단어(VOCA) 암기 메뉴: 단어장 보기 · 나만의 암기 · 암기 연습 중 하나를 고른다.
+const NAMES: Record<TestKind, string> = {
+  vocab: "단어",
+  writing: "어순 배열",
+  order: "순서 배열",
+  sentence: "문장 배열",
+  grammar: "어법 선택",
+};
+
+// 암기 메뉴: 보기 · 나만의 암기 · 암기 연습 중 하나를 고른다. ?kind=가 없으면 단어(VOCA).
 // 세 카드가 남는 높이를 나눠 채워 한 화면에 꽉 차게 보인다(작은 화면에서는 스크롤).
-function VocabMemorizeMenu({ setId }: { setId: string }) {
+export default function MemorizeScreen() {
+  const { setId, kind: kindParam } = useLocalSearchParams<{ setId: string; kind?: string }>();
+  const kind: TestKind = isTestKind(kindParam) ? kindParam : "vocab";
+  const query = kind === "vocab" ? "" : `?kind=${kind}`;
+
   return (
     <View className="flex-1 bg-blush">
-      <ScreenHeader title="단어 암기" back />
+      <ScreenHeader title={`${NAMES[kind]} 암기`} back />
       <ScrollView contentContainerClassName="grow px-6 pb-8 pt-7">
         <Text className="text-[26px] font-extrabold leading-9 text-ink">
-          {"오늘의 단어,\n내 속도로 기억하기"}
+          {`오늘의 ${NAMES[kind]},\n내 속도로 기억하기`}
         </Text>
 
         <View className="mt-6 flex-1 gap-4">
-          {VOCAB_MEMORIZE_MODES.map((mode) => (
+          {memorizeModes(kind).map((mode) => (
             <Pressable
               key={mode.key}
-              onPress={() => router.push(`/memorize/${setId}/${mode.key}`)}
+              onPress={() =>
+                router.push(`/memorize/${setId}/${mode.key}${query}` as `/memorize/${string}`)
+              }
               className="min-h-[136px] flex-1 justify-center rounded-[28px] px-6 py-5 active:opacity-80"
               style={{ backgroundColor: mode.bg }}
             >
@@ -47,13 +61,4 @@ function VocabMemorizeMenu({ setId }: { setId: string }) {
       </ScrollView>
     </View>
   );
-}
-
-// 암기 화면 진입점. ?kind=writing|order|sentence|grammar면 문장형 암기, 없으면 단어 암기 메뉴.
-export default function MemorizeScreen() {
-  const { setId, kind } = useLocalSearchParams<{ setId: string; kind?: string }>();
-  if (isTestKind(kind) && kind !== "vocab") {
-    return <TextMemorize kind={kind} setId={setId} />;
-  }
-  return <VocabMemorizeMenu setId={setId} />;
 }

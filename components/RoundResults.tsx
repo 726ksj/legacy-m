@@ -13,11 +13,13 @@ export type RoundResult<K extends WrongAnswerKind> = WrongAnswerMap[K] & { is_co
 
 type Filter = "wrong" | "all";
 
-// 제출한 뒤의 결과: 점수와 문제별 정오·내 답·정답.
+// 제출한 뒤의 결과: 점수와 문제별 정오·내 답·정답. 암기 연습은 heading(윗줄 글)과 onRetry를 준다.
 export default function RoundResults<K extends WrongAnswerKind>({
   kind,
   progress,
   results,
+  heading,
+  onRetry,
 }: {
   kind: K;
   progress: {
@@ -31,6 +33,8 @@ export default function RoundResults<K extends WrongAnswerKind>({
     questions: { question_id: string }[];
   };
   results: RoundResult<K>[];
+  heading?: string;
+  onRetry?: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("wrong");
   // 시험에서 본 순서대로 번호를 붙인다.
@@ -51,7 +55,7 @@ export default function RoundResults<K extends WrongAnswerKind>({
         style={{ borderRadius: 28, paddingHorizontal: 22, paddingVertical: 24 }}
       >
         <Text className="text-sm font-bold text-cream">
-          {roundTitle(progress.round_no)} · {progress.title}
+          {heading ?? `${roundTitle(progress.round_no)} · ${progress.title}`}
         </Text>
         <Text className="mt-1 text-5xl font-extrabold text-white">{progress.score ?? 0}점</Text>
         <Text className="mt-2 text-base text-white/90">
@@ -116,12 +120,28 @@ export default function RoundResults<K extends WrongAnswerKind>({
         </View>
       )}
 
-      <Pressable
-        onPress={() => router.back()}
-        className="items-center rounded-2xl bg-brand py-4 shadow-md shadow-brand/40"
-      >
-        <Text className="text-lg font-bold text-white">완료</Text>
-      </Pressable>
+      <View className="gap-3">
+        {onRetry && (
+          <Pressable
+            onPress={onRetry}
+            className="items-center rounded-2xl bg-brand py-4 shadow-md shadow-brand/40"
+          >
+            <Text className="text-lg font-bold text-white">다시 연습하기</Text>
+          </Pressable>
+        )}
+        <Pressable
+          onPress={() => router.back()}
+          className={
+            onRetry
+              ? "items-center rounded-2xl border border-line bg-white py-4"
+              : "items-center rounded-2xl bg-brand py-4 shadow-md shadow-brand/40"
+          }
+        >
+          <Text className={`text-lg font-bold ${onRetry ? "text-ink-soft" : "text-white"}`}>
+            완료
+          </Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,16 +6,25 @@ import { Text } from "./AppText";
 import ScreenHeader from "./ScreenHeader";
 import { supabase } from "../lib/supabase";
 import { categoryColors, colors } from "../lib/theme";
-import { KIND_TITLES } from "../lib/study";
-import { fetchTextMemorize, type MemorizeBlock, type TextMemorizeSet } from "../lib/memorize";
+import { memorizeMode } from "../lib/memorizeModes";
+import {
+  buildCards,
+  fetchMemorizeItems,
+  unitWords,
+  type MemorizeBlock,
+  type MemorizeCard,
+  type TextKind,
+} from "../lib/memorize";
+import { fetchMyItemIds, setMyItem } from "../lib/myItems";
 import { useMemorizeFinish } from "./useMemorizeFinish";
-import type { TestKind } from "../lib/weekly";
 
 const BOX_PAD_Y = 14; // 칸 안쪽 위아래 여백(py-3.5)
 const LABEL_H = 24; // 칸 이름 줄 높이
 const MIN_BOX = 84; // 칸이 이보다 작아지지 않게 한다
 const MIN_FONT = 14; // 글자를 줄여도 이 크기까지만 줄인다
 const GAP = 10;
+// 저장 버튼 색(암기 메뉴의 나만의 암기와 같은 계열).
+const SAVE_COLOR = "#b7791f";
 const BADGE_H = 28;
 const CARD_PAD_Y = 12;
 const CARD_PAD_X = 14;
@@ -89,20 +98,29 @@ function FitBlock({
   );
 }
 
-// 어순 배열·순서 배열·문장 배열 암기: 문제 하나를 카드 한 장에 정답 순서대로 보여 주고
-// 이전/다음으로 넘긴다. 카드 높이와 버튼 위치는 내용 길이와 관계없이 고정이다.
+// 문장·문제 암기: 하나를 카드 한 장에 정답 순서대로 보여 주고 이전/다음으로 넘긴다.
+// 카드 아래 버튼 한 번으로 "나만의 암기"에 저장하거나 뺀다. mine이면 저장한 것만 보여 준다.
+// 카드 높이와 버튼 위치는 내용 길이와 관계없이 고정이다.
 export default function TextMemorize({
   kind,
   setId,
+  mine = false,
 }: {
-  kind: Exclude<TestKind, "vocab">;
+  kind: TextKind;
   setId: string;
+  mine?: boolean;
 }) {
   const palette = categoryColors[kind];
-  const [data, setData] = useState<TextMemorizeSet | null>(null);
+  const unit = unitWords(kind);
+  const [data, setData] = useState<{ title: string; cards: MemorizeCard[] } | null>(null);
+  // 저장해 둔 문장·문제 id.
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const profileId = useRef<string | null>(null);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [areaH, setAreaH] = useState(0);
 
   const load = useCallback(async () => {
@@ -114,12 +132,21 @@ export default function TextMemorize({
       router.replace("/login");
       return;
     }
+    profileId.current = session.user.id;
     try {
-      setData(await fetchTextMemorize(kind, setId));
+      const [set, ids] = await Promise.all([
+        fetchMemorizeItems(kind, setId),
+        // 저장 목록을 못 읽어도 보기는 할 수 있게 한다(나만의 암기는 읽어야 한다).
+        mine ? fetchMyItemIds(setId) : fetchMyItemIds(setId).catch(() => new Set<string>()),
+      ]);
+      const cards = buildCards(kind, set.items);
+      setSaved(ids);
+      // 나만의 암기는 들어올 때 저장돼 있던 것만 보여 준다(빼도 화면에는 남아 되돌릴 수 있다).
+      setData({ title: set.title, cards: mine ? cards.filter((c) => ids.has(c.key)) : cards });
     } catch {
       setError("암기 내용을 불러오지 못했어요.");
     }
-  }, [kind, setId]);
+  }, [kind, setId, mine]);
 
   useEffect(() => {
     load().finally(() => setLoading(false));
@@ -127,6 +154,27 @@ export default function TextMemorize({
 
   const cards = data?.cards ?? [];
   const card = cards[index];
+  const isSaved = card ? saved.has(card.key) : false;
+
+  const toggleSaved = async () => {
+    if (!card || !profileId.current || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await setMyItem(profileId.current, kind, setId, card.key, !isSaved);
+      setSaved((prev) => {
+        const next = new Set(prev);
+        if (isSaved) next.delete(card.key);
+        else next.add(card.key);
+        return next;
+      });
+    } catch {
+      setSaveError("저장 상태를 바꾸지 못했어요. 잠시 후 다시 해 주세요.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // 칸마다 세트 전체에서 가장 긴 글의 길이(칸 높이 배분의 기준).
   const weights = useMemo(() => {
     const n = Math.max(0, ...cards.map((c) => c.blocks.length));
@@ -137,14 +185,14 @@ export default function TextMemorize({
   const heights = useMemo(() => splitHeights(areaH, weights), [areaH, weights]);
   const isFirst = index === 0;
   const isLast = index === cards.length - 1;
-  // 마지막 카드에서 완료하면 시험을 볼지 묻는다(예: 시험 화면, 아니오: 학습 목록).
+  // 전체 보기의 마지막 카드에서 완료하면 시험을 볼지 묻는다(예: 시험 화면, 아니오: 학습 목록).
   const { finish, finishPrompt } = useMemorizeFinish(kind, setId);
 
   return (
     <View className="flex-1 bg-blush">
       {finishPrompt}
       <ScreenHeader
-        title={`${KIND_TITLES[kind]} 암기`}
+        title={memorizeMode(kind, mine ? "mine" : "wordbook")!.title}
         back
         right={
           cards.length > 0 ? (
@@ -164,14 +212,20 @@ export default function TextMemorize({
       ) : error || !card ? (
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-center text-base font-semibold text-red-500">
-            {error ?? "등록된 문제가 없어요."}
+            {error ??
+              (mine
+                ? `나만의 암기에 저장한 ${unit.subject} 없어요.\n${unit.name} 보기에서 저장해 보세요.`
+                : `등록된 ${unit.subject} 없어요.`)}
           </Text>
         </View>
       ) : (
         <View className="flex-1 gap-4 px-5 pb-5 pt-4">
-          <Text className="text-base font-bold text-ink-soft" numberOfLines={1}>
-            {data?.title}
-          </Text>
+          <View className="flex-row items-center gap-2">
+            <Text className="flex-1 text-base font-bold text-ink-soft" numberOfLines={1}>
+              {data?.title}
+            </Text>
+            <Text className="text-sm font-bold text-ink-soft">저장 {saved.size}개</Text>
+          </View>
 
           <View className="h-2 rounded-full bg-white">
             <View
@@ -219,6 +273,30 @@ export default function TextMemorize({
             </ScrollView>
           </View>
 
+          {saveError && (
+            <Text className="text-center text-sm font-semibold text-red-500">{saveError}</Text>
+          )}
+          {/* 한 번 눌러 저장, 다시 눌러 빼기. */}
+          <Pressable
+            onPress={toggleSaved}
+            disabled={saving}
+            className="flex-row items-center justify-center gap-2 rounded-2xl border-2 py-3.5 active:opacity-80"
+            style={{
+              borderColor: SAVE_COLOR,
+              backgroundColor: isSaved ? SAVE_COLOR : "#ffffff",
+              opacity: saving ? 0.6 : 1,
+            }}
+          >
+            <Ionicons
+              name={isSaved ? "star" : "star-outline"}
+              size={20}
+              color={isSaved ? "#ffffff" : SAVE_COLOR}
+            />
+            <Text className="text-base font-bold" style={{ color: isSaved ? "#ffffff" : SAVE_COLOR }}>
+              {isSaved ? "저장됨 · 누르면 빼기" : "나만의 암기에 저장"}
+            </Text>
+          </Pressable>
+
           <View className="flex-row gap-3">
             <Pressable
               onPress={() => setIndex(index - 1)}
@@ -230,7 +308,7 @@ export default function TextMemorize({
               <Text className="text-lg font-bold text-ink-soft">이전</Text>
             </Pressable>
             <Pressable
-              onPress={() => (isLast ? finish() : setIndex(index + 1))}
+              onPress={() => (!isLast ? setIndex(index + 1) : mine ? router.back() : finish())}
               className="flex-1 flex-row items-center justify-center gap-1 rounded-2xl bg-brand py-4 shadow-md shadow-brand/40"
             >
               <Text className="text-lg font-bold text-white">
