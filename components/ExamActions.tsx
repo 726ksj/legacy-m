@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Text } from "./AppText";
+import ConfirmModal from "./ConfirmModal";
 
 function Button({
   label,
@@ -35,7 +36,7 @@ function Button({
   );
 }
 
-// 시험 하단 버튼: 이전/다음으로 오가며 풀고, 마지막 문제에서 한 번 더 확인한 뒤 제출한다.
+// 시험 하단 버튼: 이전/다음으로 오가며 풀고, 마지막 문제에서 제출하면 팝업으로 한 번 더 확인한다.
 export default function ExamActions({
   position,
   total,
@@ -53,24 +54,7 @@ export default function ExamActions({
   onSubmit: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  useEffect(() => setConfirming(false), [position]);
   const isLast = position >= total - 1;
-
-  if (confirming) {
-    return (
-      <View className="gap-3">
-        <Text className="text-center text-base font-semibold text-ink">
-          {unanswered > 0
-            ? `안 푼 문제가 ${unanswered}개 있어요.\n지금 제출하면 오답 처리돼요.`
-            : "제출하면 답을 고칠 수 없어요."}
-        </Text>
-        <View className="flex-row gap-3">
-          <Button label="계속 풀기" disabled={submitting} onPress={() => setConfirming(false)} />
-          <Button label="제출" primary loading={submitting} onPress={onSubmit} />
-        </View>
-      </View>
-    );
-  }
 
   return (
     <View className="flex-row gap-3">
@@ -84,6 +68,21 @@ export default function ExamActions({
         primary
         loading={submitting}
         onPress={() => (isLast ? setConfirming(true) : onMove(position + 1))}
+      />
+      <ConfirmModal
+        visible={confirming}
+        message={
+          unanswered > 0
+            ? `안 푼 문제가 ${unanswered}개 있어요.\n지금 제출하면 오답 처리돼요.`
+            : "제출하면 답을 고칠 수 없어요."
+        }
+        noLabel="계속 풀기"
+        yesLabel="제출"
+        onNo={() => setConfirming(false)}
+        onYes={() => {
+          setConfirming(false);
+          onSubmit();
+        }}
       />
     </View>
   );

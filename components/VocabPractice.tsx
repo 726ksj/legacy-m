@@ -3,9 +3,9 @@ import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "./AppText";
-import AnswerActions from "./AnswerActions";
 import AttemptReview from "./AttemptReview";
 import ChoiceButton from "./ChoiceButton";
+import ExamActions from "./ExamActions";
 import ScreenHeader from "./ScreenHeader";
 import { supabase } from "../lib/supabase";
 import { fetchMyWordIds } from "../lib/myWords";
@@ -17,6 +17,9 @@ import {
   type PracticeWord,
 } from "../lib/practice";
 import type { AttemptQuestion } from "../lib/test";
+
+// 푸는 동안에는 고른 보기만 표시한다(정답/오답은 제출 뒤 결과에서).
+const UNGRADED = { selected_index: null, correct_index: null, is_correct: null };
 
 // 암기 연습 결과: 점수와 문항별 결과. 연습이라 저장하거나 성적에 반영하지 않는다.
 function PracticeResult({
@@ -72,8 +75,6 @@ export default function VocabPractice({ setId }: { setId: string }) {
   const [pool, setPool] = useState<PracticeWord[]>([]);
   const [questions, setQuestions] = useState<AttemptQuestion[]>([]);
   const [index, setIndex] = useState(0);
-  // 보기를 눌러 둔(아직 확정하지 않은) 번호. 확인을 눌러야 답이 확정된다.
-  const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const [finished, setFinished] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +82,6 @@ export default function VocabPractice({ setId }: { setId: string }) {
   const start = useCallback((source: PracticeWord[], all: PracticeWord[]) => {
     setQuestions(buildPracticeQuestions(source, all));
     setIndex(0);
-    setPendingIndex(null);
     setFinished(false);
   }, []);
 
@@ -128,29 +128,20 @@ export default function VocabPractice({ setId }: { setId: string }) {
   }, [load]);
 
   const question = questions[index];
-  const answered = question ? question.selected_index !== null : false;
-  const isLast = index === questions.length - 1;
+  const unanswered = questions.filter((q) => q.selected_index === null).length;
 
-  // 답을 확정한다(서버에 보내지 않고 바로 채점).
-  const answer = (selected: number) => {
+  // 고른 보기는 제출하기 전까지 바꿀 수 있다.
+  const pick = (choice: number) =>
     setQuestions((prev) =>
-      prev.map((item, i) =>
-        i === index
-          ? { ...item, selected_index: selected, is_correct: selected === item.correct_index }
-          : item,
-      ),
+      prev.map((item, i) => (i === index ? { ...item, selected_index: choice } : item)),
     );
-    setPendingIndex(null);
-  };
-  const onConfirm = () => {
-    if (!question || answered || pendingIndex === null) return;
-    answer(pendingIndex);
-  };
 
-  const onNext = () => {
-    setPendingIndex(null);
-    if (isLast) setFinished(true);
-    else setIndex((i) => i + 1);
+  // 제출: 한꺼번에 채점한다(서버에 보내지 않는다). 고르지 않은 문제는 오답이다.
+  const submit = () => {
+    setQuestions((prev) =>
+      prev.map((item) => ({ ...item, is_correct: item.selected_index === item.correct_index })),
+    );
+    setFinished(true);
   };
 
   return (
@@ -199,34 +190,23 @@ export default function VocabPractice({ setId }: { setId: string }) {
                   key={choiceIndex}
                   index={choiceIndex}
                   text={text}
-                  question={question}
-                  disabled={answered}
-                  pending={pendingIndex === choiceIndex}
-                  onPress={() => setPendingIndex(choiceIndex)}
+                  question={UNGRADED}
+                  disabled={false}
+                  pending={question.selected_index === choiceIndex}
+                  onPress={() => pick(choiceIndex)}
                 />
               ))}
             </View>
-
-            {answered && question.example && (
-              <View className="rounded-2xl bg-cream/40 px-4 py-3">
-                <Text className="text-sm font-bold text-berry">예시 문장</Text>
-                <Text className="mt-1 text-base text-ink">{question.example}</Text>
-                {question.example_meaning && (
-                  <Text className="mt-1.5 text-sm text-ink-soft">{question.example_meaning}</Text>
-                )}
-              </View>
-            )}
           </ScrollView>
-          {/* 취소/확인/다음 문제 버튼은 스크롤 밖 화면 맨 아래에 고정한다. */}
+          {/* 이전/다음 버튼은 스크롤 밖 화면 맨 아래에 고정한다. */}
           <View className="px-6 pb-6 pt-3">
-            <AnswerActions
-              answered={answered}
-              hasSelection={pendingIndex !== null}
+            <ExamActions
+              position={index}
+              total={questions.length}
+              unanswered={unanswered}
               submitting={false}
-              onCancel={() => setPendingIndex(null)}
-              onConfirm={onConfirm}
-              onNext={onNext}
-              nextLabel={isLast ? "결과 보기" : "다음 문제"}
+              onMove={setIndex}
+              onSubmit={submit}
             />
           </View>
         </View>
