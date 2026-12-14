@@ -14,7 +14,6 @@ import {
 } from "../../lib/wrongNotes";
 import AnswerActions from "../../components/AnswerActions";
 import ChoiceButton from "../../components/ChoiceButton";
-import QuestionTimer, { TIMED_OUT_INDEX } from "../../components/QuestionTimer";
 import ScreenHeader from "../../components/ScreenHeader";
 
 const firstUnanswered = (session: ReviewSession) =>
@@ -182,7 +181,7 @@ export default function ReviewScreen() {
   const answered =
     question?.selected_index !== null && question?.selected_index !== undefined;
 
-  // 답을 서버에 보내 확정한다. 시간 초과는 선택 번호 -1(자동 오답)로 보낸다.
+  // 답을 서버에 보내 확정한다.
   const submitAnswer = async (selected: number) => {
     if (!session || !question || answered || submittingRef.current) return;
     submittingRef.current = true;
@@ -247,13 +246,6 @@ export default function ReviewScreen() {
       ) : (
         question && (
           <ScrollView contentContainerClassName="px-6 py-6 gap-6">
-            {/* 답한 뒤에도 그 자리에 멈춘 채 남아 있다(화면이 위아래로 움직이지 않게). 다음 문제에서 다시 시작. */}
-            <QuestionTimer
-              resetKey={question.position}
-              running={!answered && !submitting}
-              onExpire={() => submitAnswer(TIMED_OUT_INDEX)}
-            />
-
             <View className="items-center rounded-3xl border border-line bg-white px-4 py-10 shadow-sm shadow-brand/20">
               <Text className="text-center text-4xl font-extrabold text-ink">
                 {question.word}

@@ -36,13 +36,26 @@ export function WrongCardBox({
   );
 }
 
-function Header({ no, timedOut }: { no: number; timedOut: boolean }) {
+// 시험 결과에서 쓰는 값: 화면에 보일 번호와 정답 여부(오답노트에서는 없다).
+export interface ResultMark {
+  no?: number;
+  result?: boolean;
+}
+
+function Header({ no, blank, result }: { no: number; blank: boolean; result?: boolean }) {
+  const badge = result === true ? "정답" : blank ? "미응답" : result === false ? "오답" : null;
   return (
     <View className="flex-row items-center justify-between">
       <Text className="text-base font-bold text-ink-soft">{no}번 문제</Text>
-      {timedOut && (
-        <View className="rounded-full bg-red-100 px-2.5 py-0.5">
-          <Text className="text-xs font-bold text-red-600">시간 초과</Text>
+      {badge && (
+        <View
+          className={`rounded-full px-2.5 py-0.5 ${result === true ? "bg-emerald-100" : "bg-red-100"}`}
+        >
+          <Text
+            className={`text-xs font-bold ${result === true ? "text-emerald-700" : "text-red-600"}`}
+          >
+            {badge}
+          </Text>
         </View>
       )}
     </View>
@@ -59,8 +72,10 @@ export function Answers({ mine, correct }: { mine: string | null; correct: strin
   );
 }
 
-function OrderCard({ item, size }: { item: WrongOrder; size: BoxSize }) {
-  const timedOut = item.selected_index === -1;
+type CardProps<T> = { item: T; size: BoxSize } & ResultMark;
+
+function OrderCard({ item, size, no, result }: CardProps<WrongOrder>) {
+  const timedOut = item.selected_index === null || item.selected_index === -1;
   const mine =
     item.selected_index !== null && item.selected_index >= 0
       ? (item.options[item.selected_index] ?? null)
@@ -68,19 +83,19 @@ function OrderCard({ item, size }: { item: WrongOrder; size: BoxSize }) {
   const correct = item.correct_index !== null ? (item.options[item.correct_index] ?? null) : null;
   return (
     <WrongCardBox {...size}>
-      <Header no={item.order_no} timedOut={timedOut} />
+      <Header no={no ?? item.order_no} blank={timedOut} result={result} />
       <Text className="text-base font-semibold text-ink">{item.intro}</Text>
       {item.parts.map((part) => (
         <Text key={part.label} className="text-base text-ink-soft">
           ({part.label}) {part.text}
         </Text>
       ))}
-      <Answers mine={mine} correct={correct} />
+      <Answers mine={result === true ? null : mine} correct={correct} />
     </WrongCardBox>
   );
 }
 
-function SentenceCard({ item, size }: { item: WrongSentence; size: BoxSize }) {
+function SentenceCard({ item, size, no, result }: CardProps<WrongSentence>) {
   const selected = item.selected_order ?? [];
   const timedOut = selected.length === 0;
   const mine = selected
@@ -91,19 +106,19 @@ function SentenceCard({ item, size }: { item: WrongSentence; size: BoxSize }) {
   const correct = item.correct_order?.map((l) => `(${l})`).join(" → ") ?? null;
   return (
     <WrongCardBox {...size}>
-      <Header no={item.order_no} timedOut={timedOut} />
+      <Header no={no ?? item.order_no} blank={timedOut} result={result} />
       <Text className="text-base font-semibold text-ink">{item.intro}</Text>
       {item.sentences.map((sentence) => (
         <Text key={sentence.label} className="text-base text-ink-soft">
           ({sentence.label}) {sentence.text}
         </Text>
       ))}
-      <Answers mine={timedOut ? null : mine} correct={correct} />
+      <Answers mine={timedOut || result === true ? null : mine} correct={correct} />
     </WrongCardBox>
   );
 }
 
-function GrammarCard({ item, size }: { item: WrongGrammar; size: BoxSize }) {
+function GrammarCard({ item, size, no, result }: CardProps<WrongGrammar>) {
   const mine =
     item.selected_index !== null && item.selected_index >= 0
       ? (item.options[item.selected_index] ?? null)
@@ -111,13 +126,17 @@ function GrammarCard({ item, size }: { item: WrongGrammar; size: BoxSize }) {
   const correct = item.answer ?? (item.correct_index !== null ? item.options[item.correct_index] : null);
   return (
     <WrongCardBox {...size}>
-      <Header no={item.order_no} timedOut={item.timed_out || item.selected_index === null} />
+      <Header
+        no={no ?? item.order_no}
+        blank={item.timed_out || item.selected_index === null}
+        result={result}
+      />
       <Text className="text-base font-semibold text-ink">
         {item.before}
         <Text className="font-extrabold text-emerald-700">[{correct ?? "  "}]</Text>
         {item.after}
       </Text>
-      <Answers mine={mine} correct={correct} />
+      <Answers mine={result === true ? null : mine} correct={correct} />
       {item.explanation ? (
         <Text className="mt-1 text-sm text-ink-soft">{item.explanation}</Text>
       ) : null}
@@ -125,13 +144,16 @@ function GrammarCard({ item, size }: { item: WrongGrammar; size: BoxSize }) {
   );
 }
 
-function WritingCard({ item, size }: { item: WrongWriting; size: BoxSize }) {
+function WritingCard({ item, size, no, result }: CardProps<WrongWriting>) {
   const timedOut = item.submitted_chunks.length === 0;
   return (
     <WrongCardBox {...size}>
-      <Header no={item.order_no} timedOut={timedOut} />
+      <Header no={no ?? item.order_no} blank={timedOut} result={result} />
       <Text className="text-base font-semibold text-ink">{item.korean}</Text>
-      <Answers mine={timedOut ? null : item.submitted_chunks.join(" ")} correct={item.english} />
+      <Answers
+        mine={timedOut || result === true ? null : item.submitted_chunks.join(" ")}
+        correct={item.english}
+      />
     </WrongCardBox>
   );
 }
@@ -140,19 +162,22 @@ function WritingCard({ item, size }: { item: WrongWriting; size: BoxSize }) {
 export default function WrongAnswerCard<K extends WrongAnswerKind>({
   kind,
   item,
+  no,
+  result,
   ...size
 }: {
   kind: K;
   item: WrongAnswerMap[K];
-} & BoxSize) {
+} & BoxSize &
+  ResultMark) {
   switch (kind) {
     case "order":
-      return <OrderCard item={item as WrongOrder} size={size} />;
+      return <OrderCard item={item as WrongOrder} size={size} no={no} result={result} />;
     case "sentence":
-      return <SentenceCard item={item as WrongSentence} size={size} />;
+      return <SentenceCard item={item as WrongSentence} size={size} no={no} result={result} />;
     case "grammar":
-      return <GrammarCard item={item as WrongGrammar} size={size} />;
+      return <GrammarCard item={item as WrongGrammar} size={size} no={no} result={result} />;
     default:
-      return <WritingCard item={item as WrongWriting} size={size} />;
+      return <WritingCard item={item as WrongWriting} size={size} no={no} result={result} />;
   }
 }

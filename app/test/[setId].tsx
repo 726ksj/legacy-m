@@ -12,8 +12,8 @@ import {
   friendlyTestError,
   getTestStatus,
   roundTitle,
-  forfeitRound,
-  forfeitVocabAttempt,
+  submitRound,
+  submitVocabAttempt,
   startAttempt,
   startReview,
   startLabel,
@@ -258,10 +258,10 @@ export default function TestOverviewScreen() {
         try {
           if (kind === "vocab") {
             const attemptId = openRound?.attempt_id ?? openReview?.attempt_id;
-            if (attemptId) await forfeitVocabAttempt(attemptId);
+            if (attemptId) await submitVocabAttempt(attemptId);
           } else {
             const roundNo = openRound?.round_no ?? openReview?.round_no;
-            if (roundNo) await forfeitRound(kind, setId, roundNo);
+            if (roundNo) await submitRound(kind, setId, roundNo);
           }
           setStatus(await getTestStatus(setId, kind));
           return;

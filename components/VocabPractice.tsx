@@ -6,7 +6,6 @@ import { Text } from "./AppText";
 import AnswerActions from "./AnswerActions";
 import AttemptReview from "./AttemptReview";
 import ChoiceButton from "./ChoiceButton";
-import QuestionTimer, { TIMED_OUT_INDEX } from "./QuestionTimer";
 import ScreenHeader from "./ScreenHeader";
 import { supabase } from "../lib/supabase";
 import { fetchMyWordIds } from "../lib/myWords";
@@ -65,7 +64,7 @@ function PracticeResult({
 }
 
 // 암기 연습: 단어(VOCA) 테스트와 같은 4지선다(단어 → 뜻)를 "나만의 암기"에 저장한 단어에서
-// 무작위로 최대 30문제 풀고 점수를 본다(오답 보기는 단어장 전체에서). 연습이므로 아무것도
+// 모두 무작위 순서로 풀고 점수를 본다(오답 보기는 단어장 전체에서). 연습이므로 아무것도
 // 저장하지 않고, 중간에 나가도 괜찮다.
 export default function VocabPractice({ setId }: { setId: string }) {
   // 문제로 나오는 저장 단어와, 오답 보기를 가져오는 단어장 전체.
@@ -132,7 +131,7 @@ export default function VocabPractice({ setId }: { setId: string }) {
   const answered = question ? question.selected_index !== null : false;
   const isLast = index === questions.length - 1;
 
-  // 답을 확정한다(서버에 보내지 않고 바로 채점). 시간 초과는 선택 번호 -1 = 오답이다.
+  // 답을 확정한다(서버에 보내지 않고 바로 채점).
   const answer = (selected: number) => {
     setQuestions((prev) =>
       prev.map((item, i) =>
@@ -185,13 +184,6 @@ export default function VocabPractice({ setId }: { setId: string }) {
       ) : (
         <View className="flex-1">
           <ScrollView className="flex-1" contentContainerClassName="px-6 py-6 gap-6">
-            {/* 답한 뒤에도 그 자리에 멈춘 채 남아 있다(화면이 위아래로 움직이지 않게). 다음 문제에서 다시 시작. */}
-            <QuestionTimer
-              resetKey={`${index}-${questions.length}`}
-              running={!answered}
-              onExpire={() => answer(TIMED_OUT_INDEX)}
-            />
-
             <View className="items-center rounded-3xl border border-line bg-white px-4 py-10 shadow-sm shadow-brand/20">
               <View className="rounded-full bg-cream px-3 py-1">
                 <Text className="text-sm font-bold text-berry">이 단어의 뜻은?</Text>

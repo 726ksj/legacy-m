@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { flushAnswers } from "./savedAnswers";
 import type { TestKind } from "./weekly";
 
 export interface TestRound {
@@ -66,12 +67,6 @@ export interface Attempt {
   questions: AttemptQuestion[];
 }
 
-export interface AnswerResult {
-  is_correct: boolean;
-  correct_index: number;
-  finished: boolean;
-}
-
 // 시험 이름. round_no 1 = 1차 시험, 3 = 2차 시험. 2·4·5는 예전 재시험 기록(지금은 없다).
 export const ROUND_TITLE: Record<number, string> = {
   1: "1차 시험",
@@ -84,7 +79,7 @@ export const ROUND_TITLE: Record<number, string> = {
 // 회차 이름. 6 이상은 복습(점수에 반영되지 않는 다시 풀기)이다.
 export const roundTitle = (roundNo: number) => ROUND_TITLE[roundNo] ?? "복습";
 
-// 복습 회차(6 이상)에는 문제당 제한 시간이 없다.
+// 복습 회차(6 이상)에는 제한 시간이 없다.
 export const isReviewRound = (roundNo: number) => roundNo >= 6;
 
 // 다음 시험을 시작하는 버튼 문구.
@@ -111,33 +106,27 @@ export const startAttempt = (vocabSetId: string) =>
 export const startReview = (vocabSetId: string) =>
   rpc<string>("start_vocab_review", { p_vocab_set_id: vocabSetId });
 
-// 시험 도중 이탈하면 푼 데까지 그대로 제출한다(풀지 않은 문제는 오답). 여러 번 불러도 안전하다.
-export const forfeitVocabAttempt = (attemptId: string) =>
-  rpc<{ forfeited: boolean }>("forfeit_vocab_attempt", { p_attempt_id: attemptId });
+// 제출: 저장해 둔 답을 서버가 채점하고, 답이 없는 문제는 오답 처리한다. 직접 제출·시간 초과·
+// 시험 도중 이탈이 모두 이 함수를 쓴다. 여러 번 불러도 안전하다.
+export const submitVocabAttempt = async (attemptId: string) => {
+  await flushAnswers();
+  return rpc<{ forfeited: boolean }>("forfeit_vocab_attempt", { p_attempt_id: attemptId });
+};
 
-export const forfeitRound = (
+export const submitRound = async (
   kind: Exclude<TestKind, "vocab">,
   setId: string,
   round: number,
-) =>
-  rpc<{ forfeited: boolean }>(`forfeit_${kind}_round`, {
+) => {
+  await flushAnswers();
+  return rpc<{ forfeited: boolean }>(`forfeit_${kind}_round`, {
     p_set_id: setId,
     p_round: round,
   });
+};
 
 export const getAttempt = (attemptId: string) =>
   rpc<Attempt>("get_vocab_attempt", { p_attempt_id: attemptId });
-
-export const answerQuestion = (
-  attemptId: string,
-  position: number,
-  selectedIndex: number,
-) =>
-  rpc<AnswerResult>("answer_vocab_question", {
-    p_attempt_id: attemptId,
-    p_position: position,
-    p_selected_index: selectedIndex,
-  });
 
 // DB 함수가 던지는 영문 메시지를 학생에게 보여줄 문구로 바꾼다.
 export function friendlyTestError(error: unknown): string {

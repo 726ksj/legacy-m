@@ -39,7 +39,7 @@ function NoteCard({
       <Text className="text-xl font-extrabold text-ink">{note.word}</Text>
       {timedOut && (
         <View className="self-start rounded-full bg-red-100 px-2.5 py-0.5">
-          <Text className="text-xs font-bold text-red-600">시간 초과</Text>
+          <Text className="text-xs font-bold text-red-600">미응답</Text>
         </View>
       )}
       <Answers

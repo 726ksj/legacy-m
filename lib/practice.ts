@@ -12,9 +12,6 @@ export interface PracticeWord {
   example_meaning: string | null;
 }
 
-// 저장한 단어 중 무작위로 이 개수까지 낸다.
-export const PRACTICE_MAX_QUESTIONS = 30;
-
 const meaningKey = (meaning: string) => meaning.trim().toLowerCase();
 
 // 단어장 전체에 뜻이 서로 다른 단어가 4개 이상이어야 보기를 만들 수 있다(단어 테스트와 같은 조건).
@@ -31,37 +28,35 @@ function shuffle<T>(items: readonly T[]): T[] {
   return copy;
 }
 
-// 무작위로 고른 저장 단어(targets)마다 문제 하나: 정답 뜻 + 단어장 전체(pool)의 다른 단어에서
-// 가져온 서로 다른 오답 뜻 3개를 섞는다.
+// 저장 단어(targets)를 모두 무작위 순서로 낸다. 문제마다 정답 뜻과, 단어장 전체(pool)의 다른
+// 단어에서 가져온 서로 다른 오답 뜻 3개를 섞는다.
 export function buildPracticeQuestions(
   targets: PracticeWord[],
   pool: PracticeWord[],
 ): AttemptQuestion[] {
-  return shuffle(targets)
-    .slice(0, PRACTICE_MAX_QUESTIONS)
-    .map((word, i) => {
-      const correct = word.meaning.trim();
-      const seen = new Set([meaningKey(correct)]);
-      const wrong: string[] = [];
-      for (const other of shuffle(pool)) {
-        const key = meaningKey(other.meaning);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        wrong.push(other.meaning.trim());
-        if (wrong.length === 3) break;
-      }
-      const choices = shuffle([correct, ...wrong]);
-      return {
-        position: i + 1,
-        word: word.word,
-        choices,
-        selected_index: null,
-        is_correct: null,
-        correct_index: choices.indexOf(correct),
-        example: word.example,
-        example_meaning: word.example_meaning,
-      };
-    });
+  return shuffle(targets).map((word, i) => {
+    const correct = word.meaning.trim();
+    const seen = new Set([meaningKey(correct)]);
+    const wrong: string[] = [];
+    for (const other of shuffle(pool)) {
+      const key = meaningKey(other.meaning);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      wrong.push(other.meaning.trim());
+      if (wrong.length === 3) break;
+    }
+    const choices = shuffle([correct, ...wrong]);
+    return {
+      position: i + 1,
+      word: word.word,
+      choices,
+      selected_index: null,
+      is_correct: null,
+      correct_index: choices.indexOf(correct),
+      example: word.example,
+      example_meaning: word.example_meaning,
+    };
+  });
 }
 
 // 점수: 정답 비율 × 100, 소수 첫째 자리까지(단어 테스트와 같다).

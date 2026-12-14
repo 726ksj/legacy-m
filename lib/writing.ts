@@ -102,21 +102,6 @@ export interface WritingAttemptStart {
   answered: boolean;
 }
 
-export interface WritingSubmitResult {
-  is_correct: boolean;
-  attempt_no: number;
-  english: string;
-  korean: string;
-  chunks: string[];
-  submitted_chunks?: string[];
-  order_accuracy?: number;
-  round_no: number;
-  // 이 제출로 회차의 마지막 문장을 끝냈는지.
-  round_completed: boolean;
-  set_completed: boolean;
-  already_submitted?: boolean;
-}
-
 export interface WritingQuestionProgress {
   question_id: string;
   order_no: number;
@@ -170,12 +155,6 @@ export const startWritingAttempt = (sentenceId: string, round: number) =>
   rpc<WritingAttemptStart>("start_writing_attempt", {
     p_sentence_id: sentenceId,
     p_round: round,
-  });
-
-export const submitWritingAttempt = (attemptId: string, pieceIds: number[]) =>
-  rpc<WritingSubmitResult>("submit_writing_attempt", {
-    p_attempt_id: attemptId,
-    p_piece_ids: pieceIds,
   });
 
 export const fetchWritingOverview = () => rpc<WritingOverviewRow[]>("get_writing_overview", {});

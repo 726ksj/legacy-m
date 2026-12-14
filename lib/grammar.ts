@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 
-// 어법 선택: 문장의 빈칸에 들어갈 표현을 보기 2개 중에서 고르는 문제(한 문제 10초).
+// 어법 선택: 문장의 빈칸에 들어갈 표현을 보기 2개 중에서 고르는 문제.
 // 보기 좌우 위치와 문제 순서는 서버가 섞고, 채점도 서버가 한다.
 
 export interface GrammarQuestionProgress {
@@ -36,10 +36,6 @@ export interface GrammarAttempt {
   before: string;
   after: string;
   options: string[];
-  started_at: string;
-  // 문제를 연 뒤 서버 기준으로 지난 시간(초). 이어서 열면 남은 시간 계산에 쓴다.
-  elapsed_seconds: number;
-  time_limit_seconds: number;
   answered: boolean;
   selected_index: number | null;
   is_correct: boolean | null;
@@ -48,12 +44,6 @@ export interface GrammarAttempt {
   correct_index: number | null;
   answer: string | null;
   explanation: string | null;
-}
-
-export interface GrammarAnswerResult extends GrammarAttempt {
-  correct_option: string;
-  round_completed: boolean;
-  set_completed: boolean;
 }
 
 // 내가 볼 수 있는 모든 어법 선택 세트와 결과(학습 결과·홈 요약용).
@@ -97,13 +87,6 @@ export const startGrammarAttempt = (questionId: string, round: number) =>
   rpc<GrammarAttempt>("start_grammar_attempt", {
     p_question_id: questionId,
     p_round: round,
-  });
-
-// selectedIndex가 null이면 시간 초과로 제출한다(오답).
-export const answerGrammarQuestion = (attemptId: string, selectedIndex: number | null) =>
-  rpc<GrammarAnswerResult>("answer_grammar_question", {
-    p_attempt_id: attemptId,
-    p_selected_index: selectedIndex,
   });
 
 // DB 함수가 던지는 영문 메시지를 학생에게 보여줄 문구로 바꾼다.

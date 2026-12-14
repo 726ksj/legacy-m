@@ -50,12 +50,6 @@ export interface SentenceAttempt {
   correct_order: string[] | null;
 }
 
-export interface SentenceAnswerResult extends SentenceAttempt {
-  // 이 답으로 회차의 마지막 문제를 끝냈는지.
-  round_completed: boolean;
-  set_completed: boolean;
-}
-
 // 내가 볼 수 있는 모든 문장 배열 세트와 결과(학습 결과·홈 요약용).
 export interface SentenceOverviewRow {
   id: string;
@@ -98,12 +92,6 @@ export const startSentenceAttempt = (questionId: string, round: number) =>
   rpc<SentenceAttempt>("start_sentence_attempt", {
     p_question_id: questionId,
     p_round: round,
-  });
-
-export const answerSentenceQuestion = (attemptId: string, order: number[]) =>
-  rpc<SentenceAnswerResult>("answer_sentence_question", {
-    p_attempt_id: attemptId,
-    p_order: order,
   });
 
 // DB 함수가 던지는 영문 메시지를 학생에게 보여줄 문구로 바꾼다.

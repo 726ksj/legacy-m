@@ -46,13 +46,6 @@ export interface OrderAttempt {
   correct_index: number | null;
 }
 
-export interface OrderAnswerResult extends OrderAttempt {
-  correct_option: string;
-  // 이 답으로 회차의 마지막 문제를 끝냈는지.
-  round_completed: boolean;
-  set_completed: boolean;
-}
-
 // 내가 볼 수 있는 모든 순서 배열 세트와 결과(학습 결과·홈 요약용).
 export interface OrderOverviewRow {
   id: string;
@@ -95,12 +88,6 @@ export const startOrderAttempt = (questionId: string, round: number) =>
   rpc<OrderAttempt>("start_order_attempt", {
     p_question_id: questionId,
     p_round: round,
-  });
-
-export const answerOrderQuestion = (attemptId: string, selectedIndex: number) =>
-  rpc<OrderAnswerResult>("answer_order_question", {
-    p_attempt_id: attemptId,
-    p_selected_index: selectedIndex,
   });
 
 // DB 함수가 던지는 영문 메시지를 학생에게 보여줄 문구로 바꾼다.
