@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../lib/theme";
 import ScreenHeader from "../../components/ScreenHeader";
+import TimingNotice from "../../components/TimingNotice";
 import { isTestKind, KIND_TITLES } from "../../lib/study";
 import { roundRoute, type TestKind } from "../../lib/weekly";
 import {
@@ -114,7 +115,7 @@ function RoundCard({
           {roundTitle(roundNo)}
         </Text>
         <Text className="mt-1 text-sm font-semibold text-red-500">
-          {"시험 중 앱을 1분 넘게 나가면\n푼 데까지 그대로 제출돼요"}
+          앱을 1분 넘게 나가면 자동 제출돼요
         </Text>
         {round?.status === "in_progress" && (
           <Text className="mt-1 text-sm text-ink-soft">풀던 시험을 이어서 풀어요</Text>
@@ -396,25 +397,10 @@ export default function TestOverviewScreen() {
             </View>
           )}
 
-          {pendingExams.length > 0 && status?.is_overdue && (
-            <View className="rounded-xl bg-red-50 px-4 py-3">
-              <Text className="text-base font-bold text-red-600">
-                기한 초과
-              </Text>
-              <Text className="mt-0.5 text-sm text-red-600">
-                {`${pendingExams.map((n) => roundTitle(n)).join("·")} 기한이 지났어요.\n응시는 가능하고 점수는 반영돼요.`}
-              </Text>
-            </View>
-          )}
+          {/* 안내는 한 줄로 작게 보여 준다(어느 시험인지는 아래 카드에 나온다). */}
+          {pendingExams.length > 0 && status?.is_overdue && <TimingNotice kind="overdue" />}
           {pendingExams.length > 0 && status?.is_late && !status.is_overdue && (
-            <View className="rounded-xl bg-amber-50 px-4 py-3">
-              <Text className="text-base font-bold text-amber-700">
-                지각 응시 안내
-              </Text>
-              <Text className="mt-0.5 text-sm text-amber-700">
-                {`${pendingExams.map((n) => roundTitle(n)).join("·")} 기한을 넘겼어요.\n지금 보면 지각 표시, 점수는 반영돼요.`}
-              </Text>
-            </View>
+            <TimingNotice kind="late" />
           )}
 
           {status && (

@@ -5,6 +5,7 @@ import {
   startWritingAttempt,
 } from "../../lib/writing";
 import RoundExamScreen from "../../components/RoundExamScreen";
+import TimingNotice from "../../components/TimingNotice";
 import { Text } from "../../components/AppText";
 
 // 고른 단어 조각 번호(고른 순서대로).
@@ -46,22 +47,8 @@ export default function WritingStudyScreen() {
           <>
             <Text className="text-base font-bold text-ink-soft">{progress.title}</Text>
 
-            {progress.is_late && (
-              <View className="rounded-xl bg-amber-50 px-4 py-3">
-                <Text className="text-base font-bold text-amber-700">지각 응시</Text>
-                <Text className="mt-0.5 text-sm text-amber-700">
-                  {"주차가 끝난 지 5일 이내예요.\n점수는 반영되고 지각으로 표시돼요."}
-                </Text>
-              </View>
-            )}
-            {progress.is_overdue && (
-              <View className="rounded-xl bg-red-50 px-4 py-3">
-                <Text className="text-base font-bold text-red-600">기한 초과</Text>
-                <Text className="mt-0.5 text-sm text-red-600">
-                  {"주차가 끝난 지 5일이 지났어요.\n응시는 가능하고 기한 초과로 표시돼요."}
-                </Text>
-              </View>
-            )}
+            {progress.is_late && <TimingNotice kind="late" />}
+            {progress.is_overdue && <TimingNotice kind="overdue" />}
 
             <View className="rounded-3xl border border-line bg-white px-6 py-6 shadow-sm shadow-brand/20">
               <View className="self-start rounded-full bg-cream px-3 py-1">
