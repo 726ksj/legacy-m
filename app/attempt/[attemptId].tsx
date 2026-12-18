@@ -177,7 +177,7 @@ export default function AttemptScreen() {
     setPicks((current) => ({ ...current, [question.position]: choice }));
     setError(null);
     saveAnswer("vocab", attempt.id, choice, question.position).catch(() =>
-      setError("답을 저장하지 못했어요. 인터넷 연결을 확인해 주세요."),
+      setError("답을 아직 보내지 못했어요. 인터넷 연결을 확인해 주세요. 연결된 뒤 다음 답을 고르거나 제출할 때 함께 저장돼요."),
     );
   };
 

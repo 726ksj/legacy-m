@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, View } from "react-native";
 import { Text } from "../../components/AppText";
 import { router } from "expo-router";
+import { clearPendingAnswers } from "../../lib/savedAnswers";
 import { supabase } from "../../lib/supabase";
 import { colors } from "../../lib/theme";
 import ScreenHeader from "../../components/ScreenHeader";
@@ -35,6 +36,7 @@ export default function SettingsScreen() {
   }, [load]);
 
   const logout = async () => {
+    await clearPendingAnswers();
     await supabase.auth.signOut();
     router.replace("/login");
   };
