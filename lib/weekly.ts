@@ -39,10 +39,21 @@ export interface WeeklyCourse {
   tasks: WeeklyTask[];
 }
 
-export async function fetchWeeklyCourses(): Promise<WeeklyCourse[]> {
-  const { data, error } = await supabase.rpc("get_weekly_tasks");
-  if (error) throw new Error(error.message);
-  return (data ?? []) as WeeklyCourse[];
+// 같은 순간에 여러 곳(앱 시작 때 남은 시험 제출, 홈 화면)에서 부르면 요청 하나를 같이 쓴다.
+// 끝나면 바로 비우므로 그다음 호출은 항상 새로 읽는다.
+let inFlight: Promise<WeeklyCourse[]> | null = null;
+
+export function fetchWeeklyCourses(): Promise<WeeklyCourse[]> {
+  if (!inFlight) {
+    inFlight = (async () => {
+      const { data, error } = await supabase.rpc("get_weekly_tasks");
+      if (error) throw new Error(error.message);
+      return (data ?? []) as WeeklyCourse[];
+    })().finally(() => {
+      inFlight = null;
+    });
+  }
+  return inFlight;
 }
 
 export interface WeeklySummary {
