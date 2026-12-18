@@ -1,10 +1,13 @@
 import "../global.css";
 import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { FONT } from "../components/AppText";
+import { FONT, Text } from "../components/AppText";
+import { captureError, wrapRoot } from "../lib/monitoring";
+import { colors } from "../lib/theme";
 import { submitLeftExams } from "../lib/leftExams";
 import { supabase } from "../lib/supabase";
 
@@ -39,7 +42,28 @@ function useLeftExamsSubmitted() {
   return done;
 }
 
-export default function RootLayout() {
+// 화면을 그리다 예상하지 못한 오류가 나도 빈 화면 대신 안내와 다시 시도 버튼을 보여 준다.
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<unknown> }) {
+  useEffect(() => {
+    captureError(error);
+  }, [error]);
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: colors.blush }}>
+      <Text className="text-xl font-extrabold text-ink">문제가 생겼어요</Text>
+      <Text className="mt-2 text-center text-base text-ink-soft">
+        잠시 후 다시 시도해 주세요. 계속되면 선생님께 알려 주세요.
+      </Text>
+      <Pressable
+        onPress={() => void retry()}
+        style={{ marginTop: 24, borderRadius: 16, backgroundColor: colors.brand, paddingHorizontal: 32, paddingVertical: 14 }}
+      >
+        <Text className="text-lg font-bold text-white">다시 시도</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function RootLayout() {
   // 앱 글꼴(Pretendard)을 불러온 뒤에 화면을 그린다.
   const [fontsLoaded, fontError] = useFonts({
     [FONT.regular]: require("../assets/fonts/Pretendard-Regular.otf"),
@@ -52,7 +76,14 @@ export default function RootLayout() {
   const submitted = useLeftExamsSubmitted();
 
   // 글꼴을 못 불러와도(fontError) 시스템 글꼴로 앱은 계속 쓸 수 있게 한다.
-  if ((!fontsLoaded && !fontError) || !submitted) return null;
+  // 글꼴을 불러오거나 남은 시험을 제출하는 동안(최대 5초) 빈 화면 대신 로딩 표시를 보여 준다.
+  if ((!fontsLoaded && !fontError) || !submitted) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.blush }}>
+        <ActivityIndicator color={colors.brand} />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaProvider>
@@ -61,3 +92,5 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+export default wrapRoot(RootLayout);

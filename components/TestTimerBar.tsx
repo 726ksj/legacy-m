@@ -52,7 +52,8 @@ function Countdown({
         retry = setInterval(() => onExpireRef.current(), 2000);
       }
     };
-    const interval = setInterval(tick, 10);
+    // 화면 갱신은 50ms면 충분하다(10ms는 저사양 기기에서 배터리와 렌더링 부담).
+    const interval = setInterval(tick, 50);
     tick();
     return () => {
       clearInterval(interval);

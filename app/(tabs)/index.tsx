@@ -46,6 +46,8 @@ export default function HomeScreen() {
   const [courses, setCourses] = useState<WeeklyCourse[]>([]);
   const [stats, setStats] = useState<HomeStats | null>(null);
   const [unread, setUnread] = useState(0);
+  // 이번 주 할 일을 불러오지 못한 경우(인터넷 끊김 등). 빈 목록과 구분해서 알려 준다.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -58,6 +60,7 @@ export default function HomeScreen() {
       return;
     }
 
+    let failed = false;
     const [{ data: profile }, weeklyCourses, homeStats, unreadCount] = await Promise.all([
       supabase
         .from("profiles")
@@ -65,12 +68,16 @@ export default function HomeScreen() {
         .eq("id", session.user.id)
         .single(),
       // 이번 주 요약을 못 불러와도 홈 화면 전체가 멈추지 않게 빈 목록으로 대체한다.
-      fetchWeeklyCourses().catch(() => [] as WeeklyCourse[]),
+      fetchWeeklyCourses().catch(() => {
+        failed = true;
+        return [] as WeeklyCourse[];
+      }),
       // 연속 학습일·성적 요약을 못 불러와도 홈 화면은 계속 보이게 한다.
       fetchHomeStats().catch(() => null),
       fetchUnreadCount().catch(() => 0),
     ]);
 
+    setLoadFailed(failed);
     setUnread(unreadCount);
     setStats(homeStats);
     setName(profile?.name ?? null);
@@ -180,6 +187,14 @@ export default function HomeScreen() {
         <Text className="mt-1 text-base text-ink-soft">
           이번 주 학습을 이어가 볼까요?
         </Text>
+
+        {loadFailed && (
+          <View className="mt-4 rounded-xl bg-red-50 px-4 py-3">
+            <Text className="text-base font-semibold text-red-500">
+              할 일을 불러오지 못했어요. 인터넷 연결을 확인하고 화면을 아래로 당겨 새로고침해 주세요.
+            </Text>
+          </View>
+        )}
 
         {/* 1. 이어서 할 시험 하나를 바로 연다. */}
         {next && (

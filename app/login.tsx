@@ -56,7 +56,9 @@ export default function LoginScreen() {
   }, []);
 
   const handleLogin = async () => {
-    if (!username || !password) {
+    // 자동완성·붙여넣기로 앞뒤에 붙은 공백은 지운다.
+    const id = username.trim();
+    if (!id || !password) {
       setError("아이디와 비밀번호를 입력해주세요.");
       return;
     }
@@ -65,18 +67,26 @@ export default function LoginScreen() {
     setError(null);
 
     const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: `${username}@${EMAIL_DOMAIN}`,
+      email: `${id}@${EMAIL_DOMAIN}`,
       password,
     });
 
     if (signInError) {
-      setError("아이디·비밀번호를 확인해 주세요.");
+      // 서버에 닿지 못한 경우(인터넷 끊김)는 비밀번호 문제로 오해하지 않게 따로 알린다.
+      const offline =
+        signInError.name === "AuthRetryableFetchError" ||
+        /network|fetch/i.test(signInError.message);
+      setError(
+        offline
+          ? "인터넷 연결을 확인한 뒤 다시 시도해 주세요."
+          : "아이디·비밀번호를 확인해 주세요.",
+      );
       setLoading(false);
       return;
     }
 
     if (rememberId) {
-      await AsyncStorage.setItem(SAVED_USERNAME_KEY, username);
+      await AsyncStorage.setItem(SAVED_USERNAME_KEY, id);
     } else {
       await AsyncStorage.removeItem(SAVED_USERNAME_KEY);
     }
