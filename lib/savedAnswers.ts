@@ -27,8 +27,10 @@ async function send() {
       p_position: item.position,
       p_answer: item.answer,
     });
-    // 이미 채점된 문제면 더 보낼 것이 없다.
-    if (error && !error.message.includes("attempt closed")) throw new Error(error.message);
+    // 이미 채점된 문제이거나 제한 시간이 지났으면(서버가 거절) 더 보낼 것이 없다.
+    // 시간 초과 뒤에는 시간 안에 저장한 답까지만 제출 때 채점된다.
+    const closed = error?.message.includes("attempt closed") || error?.message.includes("time over");
+    if (error && !closed) throw new Error(error.message);
     if (pending.get(key) === item) pending.delete(key);
   }
 }
