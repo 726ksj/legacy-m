@@ -32,6 +32,19 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "legacyms-team",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "201fcfbc-2cc6-4c8f-85e3-0a1502870663"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/201fcfbc-2cc6-4c8f-85e3-0a1502870663"
     }
   }
 }
