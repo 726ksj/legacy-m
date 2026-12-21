@@ -3,6 +3,16 @@ import { View } from "react-native";
 import { Text } from "./AppText";
 import type { TestTimer } from "../lib/testTimer";
 
+// 남은 시간 글자. 초 단위로 올림해서 "6분 20초", "42초"처럼 보여 준다(0초가 되기 전까지는 0초로 보이지 않는다).
+// 강사가 초로 정한 값을 학생이 보기 편하게 바꾼 것이다.
+export function formatRemaining(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes === 0) return `${seconds}초`;
+  return seconds === 0 ? `${minutes}분` : `${minutes}분 ${seconds}초`;
+}
+
 // 남은 시간 글자와 막대.
 function TimerView({ ms, limitMs }: { ms: number; limitMs: number }) {
   // 남은 시간이 제한 시간의 30%(최대 10초) 이하가 되면 빨갛게 바꾼다.
@@ -15,7 +25,7 @@ function TimerView({ ms, limitMs }: { ms: number; limitMs: number }) {
           className={`text-xl font-extrabold ${urgent ? "text-red-500" : "text-berry"}`}
           style={{ fontVariant: ["tabular-nums"] }}
         >
-          {(ms / 1000).toFixed(2)}초
+          {formatRemaining(ms)}
         </Text>
       </View>
       <View className="h-2.5 overflow-hidden rounded-full bg-white">
