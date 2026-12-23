@@ -59,7 +59,7 @@ export default function WrongAnswersScreen() {
     const weeksOf = async (kind: TestKind): Promise<(number | null)[] | null> => {
       try {
         if (kind === "vocab") {
-          return (await listWrongNotes()).filter((n) => n.status === "active").map((n) => n.week);
+          return (await listWrongNotes()).map((n) => n.week);
         }
         return (await listWrongAnswers(kind as WrongAnswerKind)).map((row) => row.week);
       } catch {

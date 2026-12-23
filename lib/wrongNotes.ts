@@ -9,8 +9,6 @@ export interface WrongNote {
   set_title: string;
   week: number | null;
   wrong_count: number;
-  // active가 아닌 단어는 서버가 목록에서 뺀 단어라 앱에서 보여 주지 않는다.
-  status: "active" | "graduated";
   last_wrong_at: string;
 }
 

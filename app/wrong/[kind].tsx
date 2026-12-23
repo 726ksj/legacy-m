@@ -116,7 +116,7 @@ export default function WrongKindScreen() {
     const inWeek = (w: number | null) => (w ?? NO_WEEK) === week;
     if (kind === "vocab") {
       return notes
-        .filter((n) => n.status === "active" && inWeek(n.week))
+        .filter((n) => inWeek(n.week))
         .sort(
           (a, b) => b.wrong_count - a.wrong_count || b.last_wrong_at.localeCompare(a.last_wrong_at),
         )
