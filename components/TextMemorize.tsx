@@ -152,7 +152,8 @@ export default function TextMemorize({
     load().finally(() => setLoading(false));
   }, [load]);
 
-  const cards = data?.cards ?? [];
+  // data가 없을 때마다 새 빈 배열이 만들어지면 아래 useMemo가 매번 다시 계산되므로 값을 고정한다.
+  const cards = useMemo(() => data?.cards ?? [], [data]);
   const card = cards[index];
   const isSaved = card ? saved.has(card.key) : false;
 
